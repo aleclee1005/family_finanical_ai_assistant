@@ -1,0 +1,12 @@
+{
+  "name": "family-finance-dashboard",
+  "version": "1.0.0",
+  "description": "家庭財務ダッシュボード with AI Assistant",
+  "scripts": {
+    "dev": "vercel dev"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "vercel": "latest"
+  }
+}

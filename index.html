@@ -1,0 +1,1724 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+  <title>家庭財務レポート</title>
+  <style>
+    /* ── Reset ── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    /* ── Base ── */
+    body {
+      font-family: 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', 'Segoe UI', Arial, sans-serif;
+      background: #edf0f5;
+      color: #2a3a4a;
+    }
+
+    /* ════════════════════════════════════════
+       DESKTOP LAYOUT  (≥ 768px)
+    ════════════════════════════════════════ */
+    .app-wrapper {
+      display: flex;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    /* ── Sidebar ── */
+    .sidebar {
+      width: 192px;
+      min-width: 192px;
+      background: #1e3a5f;
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 24px 0 16px;
+      flex-shrink: 0;
+      transition: width 0.28s cubic-bezier(.4,0,.2,1),
+                  min-width 0.28s cubic-bezier(.4,0,.2,1),
+                  padding 0.28s;
+      overflow: hidden;
+      position: relative;
+    }
+    .sidebar.collapsed {
+      width: 0;
+      min-width: 0;
+      padding: 0;
+    }
+    .sidebar-icon {
+      width: 70px; height: 70px;
+      border-radius: 50%;
+      background: #2c5282;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 32px;
+      margin-bottom: 10px;
+      border: 3px solid #4a7fbf;
+      flex-shrink: 0;
+    }
+    .sidebar-title { font-size: 15px; font-weight: 700; white-space: nowrap; }
+    .sidebar-sub   { font-size: 11px; color: #8db4d8; margin-top: 3px; text-align: center; line-height: 1.6; white-space: nowrap; }
+    .sidebar-nav   { width: 100%; margin-top: 28px; padding: 0 10px; }
+    .sidebar-nav-label { font-size: 9px; color: #6a9ec8; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; padding-left: 4px; white-space: nowrap; }
+    .sidebar-nav-item {
+      display: flex; align-items: center; gap: 8px;
+      color: #b8d4f0; font-size: 12px;
+      padding: 8px 10px; border-radius: 6px;
+      cursor: pointer; margin-bottom: 2px;
+      transition: background 0.15s;
+      white-space: nowrap;
+    }
+    .sidebar-nav-item:hover, .sidebar-nav-item.active { background: #2c5282; color: #fff; }
+    .nav-dot { width: 6px; height: 6px; border-radius: 50%; background: #4a90d9; flex-shrink: 0; }
+    .sidebar-footer {
+      margin-top: auto; color: #6a9ec8; font-size: 10px;
+      padding: 0 16px; text-align: center; line-height: 1.9; white-space: nowrap;
+    }
+
+    /* ── Sidebar Toggle Button ── */
+    .toggle-btn {
+      position: fixed;
+      top: 12px;
+      left: 192px; /* matches sidebar width */
+      z-index: 200;
+      width: 26px; height: 26px;
+      background: #1e3a5f;
+      border: none; border-radius: 0 5px 5px 0;
+      color: #8db4d8;
+      font-size: 13px; line-height: 1;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      transition: left 0.28s cubic-bezier(.4,0,.2,1), background 0.15s;
+      box-shadow: 2px 0 6px rgba(0,0,0,.25);
+    }
+    .toggle-btn:hover { background: #2c5282; color: #fff; }
+    .toggle-btn.collapsed { left: 0; }
+
+    /* ── Main ── */
+    .main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      min-width: 0;
+    }
+
+    /* Tab bar */
+    .tabbar {
+      background: #fff;
+      border-bottom: 1px solid #dde3ec;
+      display: flex;
+      align-items: center;
+      padding: 0 16px;
+      flex-shrink: 0;
+      box-shadow: 0 1px 3px rgba(0,0,0,.05);
+    }
+    .tab {
+      padding: 13px 16px; cursor: pointer; font-size: 12.5px;
+      color: #7a8898; border-bottom: 3px solid transparent;
+      white-space: nowrap; transition: color .15s;
+    }
+    .tab.active  { color: #1e3a5f; border-bottom-color: #1e3a5f; font-weight: 600; }
+    .tab:hover:not(.active) { color: #2c5282; }
+
+    /* Content */
+    .content { flex: 1; overflow-y: auto; padding: 22px; background: #edf0f5; }
+    .page { display: none; }
+    .page.active { display: block; }
+
+    /* ── Page header ── */
+    .page-header { margin-bottom: 18px; }
+    .ph-row { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+    .page-eyebrow { font-size: 10px; color: #1e3a5f; text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 2px; }
+    .page-title   { font-size: 24px; font-weight: 700; color: #1e3a5f; line-height: 1.2; }
+    .page-period  { font-size: 12px; color: #7a8898; margin-top: 3px; }
+    .page-period strong { color: #1e3a5f; }
+    .filter-group { display: flex; gap: 7px; align-items: center; flex-shrink: 0; }
+    select {
+      border: 1px solid #c8d4e0; border-radius: 5px;
+      padding: 5px 9px; font-size: 11px; color: #333;
+      background: #fff; cursor: pointer;
+    }
+
+    /* ── KPI Cards ── */
+    .kpi-row { display: flex; gap: 12px; margin-bottom: 18px; flex-wrap: wrap; }
+    .kpi-card {
+      background: #fff; border-radius: 8px; padding: 13px 16px;
+      flex: 1; min-width: 130px; box-shadow: 0 1px 4px rgba(0,0,0,.07);
+      border-top: 3px solid transparent;
+    }
+    .kpi-card.blue  { border-top-color: #1e3a5f; }
+    .kpi-card.amber { border-top-color: #d4820a; }
+    .kpi-card.green { border-top-color: #1e7e50; }
+    .kpi-card.red   { border-top-color: #c0392b; }
+    .kpi-label { font-size: 10px; color: #8898a8; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 5px; }
+    .kpi-value { font-size: 20px; font-weight: 700; color: #1e3a5f; }
+    .kpi-value.pos { color: #1e7e50; }
+    .kpi-value.neg { color: #c0392b; }
+    .kpi-change { font-size: 11px; color: #8898a8; margin-top: 3px; }
+    .up   { color: #1e7e50; font-weight: 600; }
+    .down { color: #c0392b; font-weight: 600; }
+    .neut { color: #8898a8; }
+
+    /* ── Cards ── */
+    .card {
+      background: #fff; border-radius: 8px;
+      box-shadow: 0 1px 4px rgba(0,0,0,.07);
+      overflow: hidden; margin-bottom: 16px;
+    }
+    .card-header {
+      background: #1e3a5f; color: #fff;
+      padding: 9px 16px; font-size: 11px; font-weight: 600;
+      letter-spacing: 0.4px; display: flex; justify-content: space-between; align-items: center;
+      gap: 8px;
+    }
+    .card-header .sub { font-weight: 400; color: #8db4d8; font-size: 10px; white-space: nowrap; }
+
+    /* ── Financial Table ── */
+    .tbl-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    table.fin {
+      width: 100%; border-collapse: collapse; font-size: 12px;
+      min-width: 540px;
+    }
+    table.fin thead th {
+      background: #eaf0f8; color: #1e3a5f; font-weight: 600;
+      padding: 7px 12px; text-align: right; font-size: 10.5px;
+      border-bottom: 2px solid #c8d8ec; white-space: nowrap;
+    }
+    table.fin thead th:first-child { text-align: left; }
+    table.fin tbody td {
+      padding: 7px 12px; text-align: right;
+      border-bottom: 1px solid #f0f3f7; color: #3a4a5a;
+      white-space: nowrap;
+    }
+    table.fin tbody td:first-child { text-align: left; white-space: normal; }
+    table.fin tbody tr:hover { background: #f6f9fd; }
+    table.fin tr.sec td {
+      background: #f0f5fb; font-weight: 600; color: #1e3a5f;
+      font-size: 11px; padding: 5px 12px;
+    }
+    table.fin tr.sub td { font-weight: 600; background: #f6f9fd; }
+    table.fin tr.tot td {
+      font-weight: 700; background: #e8f0fa; color: #1e3a5f;
+      border-top: 2px solid #c8d8ec; font-size: 12.5px;
+    }
+    table.fin tr.net-pos td { background: #e6f6ee; color: #145a32; font-weight: 700; font-size: 12.5px; }
+    table.fin tr.net-neg td { background: #fcecea; color: #922b21; font-weight: 700; font-size: 12.5px; }
+    .indent { padding-left: 26px !important; color: #5a6a7a !important; }
+    .pct-col { color: #a0aab4 !important; font-size: 10.5px !important; }
+    .chg-up { color: #1e7e50; font-weight: 600; }
+    .chg-dn { color: #c0392b; font-weight: 600; }
+    .chg-nt { color: #a0aab4; }
+    .spark { vertical-align: middle; }
+
+    /* ── Grid ── */
+    .col2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+
+    /* ── Overview cards ── */
+    .ov-card { background: #fff; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,.07); overflow: hidden; }
+    .ov-head {
+      background: #1e3a5f; color: #fff; padding: 9px 14px;
+      font-size: 11px; font-weight: 600; letter-spacing: 0.4px;
+      display: flex; justify-content: space-between;
+    }
+    .ov-head .arr { color: #6a9ec8; cursor: pointer; font-size: 15px; }
+    .ov-body { padding: 14px; }
+    .ov-big  { font-size: 24px; font-weight: 700; color: #1e3a5f; }
+    .ov-lbl  { font-size: 10px; color: #d4820a; text-transform: uppercase; letter-spacing: 0.4px; margin: 2px 0 10px; }
+    .ov-row  { display: flex; justify-content: space-between; align-items: center; padding: 5px 0; border-bottom: 1px solid #f0f3f7; font-size: 11.5px; }
+    .ov-row:last-child { border-bottom: none; }
+    .ov-row .lbl { color: #6a7a8a; }
+    .ov-row .val { font-weight: 600; color: #1e3a5f; }
+    .bar-wrap { display: flex; align-items: center; gap: 7px; }
+    .bar { height: 7px; border-radius: 2px; background: #1e3a5f; }
+    .bar.am { background: #d4820a; }
+    .bar.gr { background: #1e7e50; }
+    .bar.lg { background: #4a90d9; }
+    .divider { border: none; border-top: 1px solid #f0f3f7; margin: 10px 0; }
+    .metric-row { display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid #f0f3f7; font-size: 12px; }
+    .metric-row:last-child { border-bottom: none; }
+    .m-lbl { color: #6a7a8a; }
+    .m-val { font-weight: 700; color: #1e3a5f; }
+    .m-val.g { color: #1e7e50; }
+    .m-val.r { color: #c0392b; }
+    .prog-wrap { background: #edf0f5; border-radius: 4px; height: 6px; flex: 1; margin: 0 8px; overflow: hidden; }
+    .prog-fill { height: 100%; border-radius: 4px; }
+
+    /* Bar chart */
+    .chart-wrap { padding: 12px 16px 14px; }
+    .bar-chart { display: flex; align-items: flex-end; gap: 8px; height: 72px; }
+    .bar-grp { display: flex; align-items: flex-end; gap: 3px; flex: 1; }
+    .bar-col { border-radius: 2px 2px 0 0; }
+    .bar-x-labels { display: flex; gap: 8px; margin-top: 4px; }
+    .bar-x-lbl { flex: 1; text-align: center; font-size: 9px; color: #9aabb8; }
+    .chart-legend { display: flex; gap: 14px; margin-top: 8px; font-size: 10px; color: #7a8898; flex-wrap: wrap; }
+    .leg-dot { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 3px; vertical-align: middle; }
+
+    /* Note */
+    .note {
+      background: #fff8e6; border-left: 3px solid #d4820a;
+      padding: 10px 14px; border-radius: 4px;
+      font-size: 11.5px; color: #6a5a2a; line-height: 1.8;
+    }
+    .note strong { color: #1e3a5f; }
+
+    /* CF summary boxes */
+    .cf-boxes { display: flex; gap: 10px; margin-bottom: 12px; }
+    .cf-box { flex: 1; text-align: center; padding: 10px 8px; border-radius: 6px; }
+    .cf-box-label { font-size: 10px; margin-bottom: 3px; }
+    .cf-box-val { font-weight: 700; font-size: 15px; }
+
+    /* ════════════════════════════════════════
+       MOBILE  (< 768px)
+    ════════════════════════════════════════ */
+    @media (max-width: 767px) {
+      body { overflow: hidden; }
+
+      /* Hide desktop elements */
+      .app-wrapper { display: none; }
+      .toggle-btn  { display: none; }
+
+      /* Show mobile shell */
+      .mobile-shell { display: flex; flex-direction: column; height: 100vh; }
+
+      /* Mobile header */
+      .m-header {
+        background: #1e3a5f; color: #fff;
+        display: flex; align-items: center; justify-content: space-between;
+        padding: 12px 16px;
+        box-shadow: 0 2px 6px rgba(0,0,0,.25);
+        flex-shrink: 0;
+      }
+      .m-header-title { font-size: 15px; font-weight: 700; }
+      .m-header-sub   { font-size: 10px; color: #8db4d8; margin-top: 1px; }
+      .m-header-icon  { font-size: 0; width: 32px; height: 32px; border-radius: 50%; overflow: hidden; flex-shrink: 0; }
+      .m-header-icon img { width: 100%; height: 100%; object-fit: cover; }
+
+      /* Mobile top tab strip */
+      .m-tabs {
+        background: #162d4a;
+        display: flex;
+        overflow-x: auto;
+        flex-shrink: 0;
+        border-bottom: 1px solid rgba(255,255,255,0.1);
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+      }
+      .m-tabs::-webkit-scrollbar { display: none; }
+      .m-tab {
+        flex-shrink: 0;
+        padding: 9px 16px;
+        font-size: 12px;
+        color: #8db4d8;
+        cursor: pointer;
+        border-bottom: 2px solid transparent;
+        white-space: nowrap;
+        transition: color 0.15s, border-color 0.15s;
+      }
+      .m-tab.active {
+        color: #fff;
+        border-bottom-color: #4a90d9;
+        font-weight: 600;
+      }
+      .m-tab:active { background: rgba(255,255,255,0.05); }
+
+      /* Mobile content */
+      .m-content { flex: 1; overflow-y: auto; padding: 14px; background: #edf0f5; }
+      .m-page { display: none; }
+      .m-page.active { display: block; }
+
+      /* Mobile bottom nav */
+      .m-nav {
+        background: #1e3a5f;
+        display: flex; flex-shrink: 0;
+        box-shadow: 0 -2px 8px rgba(0,0,0,.2);
+      }
+      .m-nav-item {
+        flex: 1; display: flex; flex-direction: column;
+        align-items: center; justify-content: center;
+        padding: 8px 4px 10px;
+        font-size: 9px; color: #8db4d8;
+        cursor: pointer; transition: background 0.15s;
+        border-top: 2px solid transparent;
+      }
+      .m-nav-item.active { color: #fff; border-top-color: #4a90d9; background: #2c5282; }
+      .m-nav-item:hover:not(.active) { background: #243f6a; }
+      .m-nav-icon { font-size: 18px; margin-bottom: 2px; }
+
+      /* Mobile KPI cards */
+      .m-kpi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+      .m-kpi {
+        background: #fff; border-radius: 8px; padding: 11px 13px;
+        box-shadow: 0 1px 4px rgba(0,0,0,.07);
+        border-top: 3px solid #1e3a5f;
+      }
+      .m-kpi.green { border-top-color: #1e7e50; }
+      .m-kpi.amber { border-top-color: #d4820a; }
+      .m-kpi.red   { border-top-color: #c0392b; }
+      .m-kpi-label { font-size: 9.5px; color: #8898a8; margin-bottom: 4px; }
+      .m-kpi-value { font-size: 17px; font-weight: 700; color: #1e3a5f; }
+      .m-kpi-value.pos { color: #1e7e50; }
+      .m-kpi-value.neg { color: #c0392b; }
+      .m-kpi-change { font-size: 10px; color: #8898a8; margin-top: 2px; }
+
+      /* Mobile card */
+      .m-card {
+        background: #fff; border-radius: 8px;
+        box-shadow: 0 1px 4px rgba(0,0,0,.07);
+        overflow: hidden; margin-bottom: 14px;
+      }
+      .m-card-header {
+        background: #1e3a5f; color: #fff;
+        padding: 8px 14px; font-size: 11px; font-weight: 600;
+        display: flex; justify-content: space-between; align-items: center;
+      }
+      .m-card-header .arr { color: #6a9ec8; font-size: 14px; cursor: pointer; }
+
+      /* Mobile summary rows */
+      .m-sum-row {
+        display: flex; justify-content: space-between; align-items: center;
+        padding: 9px 14px; border-bottom: 1px solid #f0f3f7;
+        font-size: 12px;
+      }
+      .m-sum-row:last-child { border-bottom: none; }
+      .m-sum-label { color: #5a6a7a; }
+      .m-sum-val   { font-weight: 600; color: #1e3a5f; }
+      .m-sum-val.pos { color: #1e7e50; }
+      .m-sum-val.neg { color: #c0392b; }
+      .m-sec-row {
+        background: #f0f5fb; padding: 6px 14px;
+        font-size: 10.5px; font-weight: 600; color: #1e3a5f;
+        border-bottom: 1px solid #e8f0f8;
+      }
+      .m-total-row {
+        background: #e8f0fa; padding: 10px 14px;
+        display: flex; justify-content: space-between; align-items: center;
+        font-weight: 700; color: #1e3a5f; font-size: 12.5px;
+        border-top: 2px solid #c8d8ec;
+      }
+      .m-net-row {
+        background: #e6f6ee; padding: 10px 14px;
+        display: flex; justify-content: space-between; align-items: center;
+        font-weight: 700; color: #145a32; font-size: 12.5px;
+      }
+
+      /* Mobile CF boxes */
+      .m-cf-boxes { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+      .m-cf-box { flex: 1; min-width: 90px; text-align: center; padding: 10px 6px; border-radius: 8px; }
+
+      /* Mobile page header */
+      .m-page-title { font-size: 20px; font-weight: 700; color: #1e3a5f; margin-bottom: 3px; }
+      .m-page-period { font-size: 11px; color: #7a8898; margin-bottom: 14px; }
+      .m-page-period strong { color: #1e3a5f; }
+
+      /* Mobile bar chart */
+      .m-chart-wrap { padding: 10px 14px 12px; }
+      .m-bar-chart { display: flex; align-items: flex-end; gap: 6px; height: 60px; }
+      .m-bar-grp { display: flex; align-items: flex-end; gap: 2px; flex: 1; }
+      .m-bar-col { border-radius: 2px 2px 0 0; }
+      .m-bar-x-labels { display: flex; gap: 6px; margin-top: 3px; }
+      .m-bar-x-lbl { flex: 1; text-align: center; font-size: 8.5px; color: #9aabb8; }
+
+      .m-note {
+        background: #fff8e6; border-left: 3px solid #d4820a;
+        padding: 9px 12px; border-radius: 4px;
+        font-size: 11px; color: #6a5a2a; line-height: 1.7;
+        margin-bottom: 12px;
+      }
+    }
+
+    @media (min-width: 768px) {
+      .mobile-shell { display: none; }
+    }
+ 
+    /* ══════════════════════════════════════
+       AI チャットウィジェット
+    ══════════════════════════════════════ */
+
+    /* FAB ボタン */
+    .chat-fab {
+      position: fixed;
+      bottom: 28px; right: 28px;
+      width: 54px; height: 54px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #1e3a5f 0%, #2c7aaf 100%);
+      border: none; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 23px;
+      box-shadow: 0 4px 18px rgba(30,58,95,0.5);
+      z-index: 500;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .chat-fab:hover { transform: scale(1.07); box-shadow: 0 6px 24px rgba(30,58,95,0.6); }
+    .chat-fab:active { transform: scale(0.93); }
+
+    /* 半透明オーバーレイ */
+    .chat-overlay {
+      display: none; position: fixed; inset: 0;
+      background: rgba(0,0,0,0.45);
+      z-index: 498;
+      backdrop-filter: blur(2px);
+    }
+    .chat-overlay.open { display: block; }
+
+    /* チャットパネル（デスクトップ：右下 固定サイズ） */
+    .chat-panel {
+      position: fixed;
+      bottom: 94px; right: 28px;
+      width: 370px;
+      height: 560px;
+      background: #111827;
+      border-radius: 16px;
+      display: flex; flex-direction: column;
+      z-index: 499;
+      overflow: hidden;
+      box-shadow: 0 12px 40px rgba(0,0,0,0.5), 0 0 0 1px rgba(74,144,217,0.2);
+      transform: scale(0.94) translateY(16px);
+      opacity: 0;
+      pointer-events: none;
+      transition: transform 0.26s cubic-bezier(.4,0,.2,1),
+                  opacity 0.26s cubic-bezier(.4,0,.2,1);
+    }
+    .chat-panel.open {
+      transform: scale(1) translateY(0);
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    /* ヘッダー */
+    .ch-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 13px 16px;
+      background: #1e3a5f;
+      border-bottom: 1px solid rgba(255,255,255,0.1);
+      flex-shrink: 0;
+    }
+    .ch-header-left { display: flex; align-items: center; gap: 10px; }
+    .ch-avatar {
+      width: 36px; height: 36px; border-radius: 50%;
+      background: linear-gradient(135deg, #4a90d9, #1e7e50);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px; flex-shrink: 0;
+    }
+    .ch-title { font-size: 13.5px; font-weight: 700; color: #fff; }
+    .ch-sub   { font-size: 10.5px; color: #4a90d9; margin-top: 1px; }
+    .ch-close {
+      background: none; border: none; color: rgba(255,255,255,0.45);
+      font-size: 18px; cursor: pointer; padding: 4px; line-height: 1;
+      transition: color 0.15s;
+    }
+    .ch-close:hover { color: #fff; }
+
+    /* メッセージエリア */
+    .ch-messages {
+      flex: 1; overflow-y: auto; padding: 14px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .ch-messages::-webkit-scrollbar { width: 3px; }
+    .ch-messages::-webkit-scrollbar-thumb { background: #2c4a6e; border-radius: 2px; }
+    .cmsg { display: flex; gap: 8px; max-width: 88%; }
+    .cmsg.user { align-self: flex-end; flex-direction: row-reverse; }
+    .cbubble {
+      padding: 9px 13px; border-radius: 14px;
+      font-size: 12.5px; line-height: 1.65;
+    }
+    .cmsg.ai .cbubble {
+      background: #1e2d42; border: 1px solid #2c4a6e;
+      color: #c8ddf0; border-top-left-radius: 4px;
+    }
+    .cmsg.user .cbubble {
+      background: linear-gradient(135deg, rgba(74,144,217,0.22), rgba(30,126,80,0.12));
+      border: 1px solid rgba(74,144,217,0.35);
+      color: #d8eaf8; border-top-right-radius: 4px;
+    }
+
+    /* タイピングアニメーション */
+    .tdot {
+      display: inline-block; width: 6px; height: 6px; border-radius: 50%;
+      background: #4a90d9; margin: 0 2px;
+      animation: tdot-blink 1.2s infinite;
+    }
+    .tdot:nth-child(2) { animation-delay: 0.2s; }
+    .tdot:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes tdot-blink {
+      0%, 80%, 100% { opacity: 0.15; }
+      40%            { opacity: 1; }
+    }
+
+    /* 入力エリア */
+    .ch-input-row {
+      display: flex; gap: 8px; padding: 11px 13px;
+      border-top: 1px solid rgba(255,255,255,0.08);
+      background: #1a2535; flex-shrink: 0;
+    }
+    .ch-input {
+      flex: 1; background: #0f172a;
+      border: 1px solid #2c4a6e; border-radius: 20px;
+      padding: 9px 14px; color: #d8eaf8;
+      font-size: 13px; outline: none; font-family: inherit;
+    }
+    .ch-input::placeholder { color: #3a5a7a; }
+    .ch-input:focus { border-color: #4a90d9; }
+    .ch-send {
+      width: 36px; height: 36px; border-radius: 50%;
+      background: linear-gradient(135deg, #1e3a5f, #2c7aaf);
+      border: none; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 14px; color: #fff; flex-shrink: 0; align-self: center;
+      transition: background 0.15s;
+    }
+    .ch-send:hover { background: linear-gradient(135deg, #2c5282, #3a9abf); }
+
+    /* クイック返答ボタン */
+    .ch-quick {
+      display: flex; flex-wrap: wrap; gap: 6px;
+      padding: 0 14px 10px;
+    }
+    .ch-qbtn {
+      font-size: 11px; color: #4a90d9;
+      border: 1px solid rgba(74,144,217,0.4); border-radius: 12px;
+      padding: 4px 10px; background: rgba(74,144,217,0.08);
+      cursor: pointer; transition: background 0.15s;
+      font-family: inherit;
+    }
+    .ch-qbtn:hover { background: rgba(74,144,217,0.2); }
+
+    /* ── モバイル上書き ── */
+    @media (max-width: 767px) {
+      .chat-fab {
+        bottom: calc(16px + env(safe-area-inset-bottom));
+        right: 14px;
+        width: 48px; height: 48px;
+      }
+      .chat-panel {
+        bottom: 0;
+        left: 0; right: 0;
+        width: 100%;
+        height: 60vh;
+        border-radius: 20px 20px 0 0;
+        transform: translateY(100%);
+        opacity: 1;
+      }
+      .chat-panel.open {
+        transform: translateY(0);
+        opacity: 1;
+      }
+    }
+
+    /* Data Management Modal */
+    .dm-open-btn {
+      margin-left: auto; background: #2c5282; border: none; color: #fff;
+      padding: 6px 14px; border-radius: 6px; font-size: 12px; cursor: pointer;
+      font-family: inherit; white-space: nowrap;
+    }
+    .dm-open-btn:hover { background: #3a6aa0; }
+    .dm-m-btn {
+      background: none; border: none; color: #8db4d8; font-size: 18px;
+      cursor: pointer; padding: 0 0 0 8px; flex-shrink: 0;
+    }
+    .dm-overlay {
+      display: none; position: fixed; inset: 0;
+      background: rgba(0,0,0,0.6); z-index: 600;
+      backdrop-filter: blur(3px);
+      align-items: flex-end; justify-content: center;
+    }
+    .dm-overlay.open { display: flex; }
+    @media(min-width:768px){ .dm-overlay.open { align-items: center; } }
+    .dm-panel {
+      background: #111827; width: 100%; max-width: 540px;
+      max-height: 92vh; border-radius: 20px 20px 0 0;
+      display: flex; flex-direction: column; overflow: hidden;
+      box-shadow: 0 -8px 40px rgba(0,0,0,0.6);
+      animation: dmSlideUp 0.28s cubic-bezier(.4,0,.2,1);
+    }
+    @media(min-width:768px){ .dm-panel { border-radius: 16px; max-height: 88vh; } }
+    @keyframes dmSlideUp { from { transform: translateY(40px); opacity:0; } to { transform: translateY(0); opacity:1; } }
+    .dm-header {
+      background: #1e3a5f; padding: 14px 18px;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-shrink: 0;
+    }
+    .dm-title { font-size: 14px; font-weight: 700; color: #fff; }
+    .dm-month-sel {
+      background: #2c5282; border: 1px solid #4a7fbf; color: #fff;
+      padding: 5px 10px; border-radius: 6px; font-size: 12px; cursor: pointer;
+      font-family: inherit;
+    }
+    .dm-close { background:none;border:none;color:rgba(255,255,255,.45);font-size:20px;cursor:pointer;padding:4px;line-height:1; }
+    .dm-close:hover { color:#fff; }
+    .dm-tabs { display:flex; background:#0f172a; border-bottom:1px solid rgba(255,255,255,.08); flex-shrink:0; }
+    .dm-tab { flex:1; padding:10px 6px; text-align:center; font-size:11px; color:#4a6a8a; cursor:pointer; border-bottom:2px solid transparent; transition:color .15s; font-family:inherit; background:none; border-top:none; border-left:none; border-right:none; }
+    .dm-tab.active { color:#4a90d9; border-bottom-color:#4a90d9; font-weight:600; }
+    .dm-body { flex:1; overflow-y:auto; padding:16px 18px; }
+    .dm-body::-webkit-scrollbar { width:3px; }
+    .dm-body::-webkit-scrollbar-thumb { background:#2c4a6e; border-radius:2px; }
+    .dm-sec { display:none; }
+    .dm-sec.active { display:block; }
+    .dm-grp-title { font-size:10.5px; font-weight:600; color:#4a90d9; text-transform:uppercase; letter-spacing:.5px; margin:14px 0 8px; padding-bottom:6px; border-bottom:1px solid rgba(74,144,217,.2); }
+    .dm-grp-title:first-child { margin-top:0; }
+    .dm-field { display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; gap:10px; }
+    .dm-label { font-size:11.5px; color:#8db4d8; flex:1; min-width:0; }
+    .dm-input-wrap { display:flex; align-items:center; gap:4px; background:#1e2d42; border:1px solid #2c4a6e; border-radius:7px; padding:6px 10px; width:128px; flex-shrink:0; }
+    .dm-input-wrap:focus-within { border-color:#4a90d9; }
+    .dm-yen { font-size:12px; color:#4a90d9; }
+    .dm-input { flex:1; background:none; border:none; outline:none; color:#d8eaf8; font-size:13px; font-weight:600; width:78px; text-align:right; font-family:inherit; }
+    .dm-footer { padding:12px 18px; border-top:1px solid rgba(255,255,255,.08); display:flex; gap:10px; flex-shrink:0; background:#0f172a; }
+    .dm-save-btn { flex:1; padding:12px; border-radius:8px; background:linear-gradient(135deg,#1e3a5f,#2c7aaf); border:none; color:#fff; font-size:13px; font-weight:600; cursor:pointer; font-family:inherit; }
+    .dm-save-btn:hover { background:linear-gradient(135deg,#2c5282,#3a9abf); }
+    .dm-saved-note { background:#1a2e1a; border:1px solid #2a5a2a; border-radius:7px; padding:9px 14px; font-size:11.5px; color:#6ab86a; margin-bottom:12px; display:none; }
+    .dm-export-card { background:#1e2d42; border:1px solid #2c4a6e; border-radius:9px; padding:13px 15px; margin-bottom:10px; cursor:pointer; display:flex; align-items:center; gap:12px; transition:background .15s; }
+    .dm-export-card:hover { background:#253d5a; }
+    .dm-export-icon { font-size:22px; flex-shrink:0; }
+    .dm-export-title { font-size:13px; font-weight:600; color:#d8eaf8; }
+    .dm-export-desc { font-size:10.5px; color:#4a6a8a; margin-top:2px; }
+    .dm-hist-row { display:flex; justify-content:space-between; align-items:center; padding:9px 12px; border-bottom:1px solid #1e2d42; font-size:11.5px; color:#8db4d8; gap:8px; }
+    .dm-hist-m { font-weight:600; color:#d8eaf8; flex-shrink:0; }
+    .dm-history-list { background:#0f172a; border-radius:8px; overflow:hidden; border:1px solid #2c4a6e; }
+  </style>
+</head>
+<body>
+
+<!-- ════════════════════════════════
+     DESKTOP VERSION
+════════════════════════════════ -->
+<button class="toggle-btn" id="toggleBtn" onclick="toggleSidebar()" title="サイドバーを折りたたむ">‹</button>
+
+<div class="app-wrapper">
+  <!-- Sidebar -->
+  <div class="sidebar" id="sidebar">
+    <div class="sidebar-icon">🏠</div>
+    <div class="sidebar-title">家庭財務</div>
+    <div class="sidebar-sub">家計財務レポート<br>2026年</div>
+    <nav class="sidebar-nav">
+      <div class="sidebar-nav-label">メニュー</div>
+      <div class="sidebar-nav-item active" onclick="go('home',this)"><span class="nav-dot"></span>概要</div>
+      <div class="sidebar-nav-item" onclick="go('pl',this)"><span class="nav-dot"></span>損益計算書 P&L</div>
+      <div class="sidebar-nav-item" onclick="go('bs',this)"><span class="nav-dot"></span>貸借対照表 BS</div>
+      <div class="sidebar-nav-item" onclick="go('cf',this)"><span class="nav-dot"></span>CF計算書</div>
+    </nav>
+    <div class="sidebar-footer">データ：2026年4月時点<br>3人家族・家計版</div>
+  </div>
+
+  <!-- Main -->
+  <div class="main">
+    <div class="tabbar">
+      <div class="tab active" id="tab-home" onclick="go('home')">概要</div>
+      <div class="tab" id="tab-pl"   onclick="go('pl')">損益計算書 P&L</div>
+      <div class="tab" id="tab-bs"   onclick="go('bs')">貸借対照表 BS</div>
+      <div class="tab" id="tab-cf"   onclick="go('cf')">CF計算書 CF</div>
+      <button class="dm-open-btn" onclick="openDataModal()">✏️ データ入力</button>
+    </div>
+
+    <div class="content">
+
+    <!-- ══════ 概要 HOME ══════ -->
+    <div class="page active" id="page-home">
+      <div class="page-header">
+        <div class="page-eyebrow">家庭財務</div>
+        <div class="page-title">財務概要 Financial Overview</div>
+        <div class="page-period">2026年4月 ｜ 3人家族</div>
+      </div>
+      <div class="kpi-row">
+        <div class="kpi-card green"><div class="kpi-label">月次純利益</div><div class="kpi-value pos" data-dv="net_income">¥ 8,500</div><div class="kpi-change"><span class="down">▼ -¥200</span> 前月比</div></div>
+        <div class="kpi-card blue"><div class="kpi-label">総資産</div><div class="kpi-value" data-dv="total_assets">¥ 215.0万</div><div class="kpi-change"><span class="up">▲ +¥3,000</span> 前月比</div></div>
+        <div class="kpi-card amber"><div class="kpi-label">総負債</div><div class="kpi-value" data-dv="total_liabs">¥ 98.0万</div><div class="kpi-change"><span class="up">▼ -¥8,300</span> 減少中</div></div>
+        <div class="kpi-card green"><div class="kpi-label">家計純資産</div><div class="kpi-value pos" data-dv="net_worth">¥ 117.0万</div><div class="kpi-change"><span class="up">▲ +¥11,300</span> 前月比</div></div>
+      </div>
+
+      <div class="col2">
+        <div class="ov-card">
+          <div class="ov-head">損益計算書 P&L — 月次収支概要 <span class="arr" onclick="go('pl')">→</span></div>
+          <div class="ov-body">
+            <div class="ov-big"><span style="color:#1e7e50">▲</span> ¥ 25,000</div>
+            <div class="ov-lbl">月次収入合計</div>
+            <div class="ov-row"><span class="lbl">パパの給与（手取り）</span><div class="bar-wrap"><div class="bar" style="width:80px"></div><span class="val">¥15,000</span></div></div>
+            <div class="ov-row"><span class="lbl">ママの給与（手取り）</span><div class="bar-wrap"><div class="bar am" style="width:53px"></div><span class="val">¥10,000</span></div></div>
+            <hr class="divider">
+            <div class="ov-big"><span style="color:#c0392b">▼</span> ¥ 16,500</div>
+            <div class="ov-lbl">月次支出合計</div>
+            <div class="ov-row"><span class="lbl">住宅ローン返済</span><div class="bar-wrap"><div class="bar" style="width:58px"></div><span class="val">¥6,000</span></div></div>
+            <div class="ov-row"><span class="lbl">車ローン返済</span><div class="bar-wrap"><div class="bar am" style="width:24px"></div><span class="val">¥2,500</span></div></div>
+            <div class="ov-row"><span class="lbl">生活費・水道光熱費</span><div class="bar-wrap"><div class="bar lg" style="width:20px"></div><span class="val">¥2,000</span></div></div>
+            <div class="ov-row"><span class="lbl">ガソリン代・保険料・税金・教育費</span><div class="bar-wrap"><div class="bar gr" style="width:48px"></div><span class="val">¥6,000</span></div></div>
+          </div>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:16px;">
+          <div class="ov-card">
+            <div class="ov-head">貸借対照表 BS — 純資産概要 <span class="arr" onclick="go('bs')">→</span></div>
+            <div class="ov-body">
+              <div class="ov-big"><span style="color:#1e7e50">▲</span> ¥ 215.0万</div>
+              <div class="ov-lbl">総資産</div>
+              <div class="ov-row"><span class="lbl">不動産（市場価値）</span><div class="bar-wrap"><div class="prog-wrap" style="width:90px"><div class="prog-fill" style="width:83.7%;background:#1e3a5f"></div></div><span class="val">¥180万</span></div></div>
+              <div class="ov-row"><span class="lbl">自動車（減価償却後）</span><div class="bar-wrap"><div class="prog-wrap" style="width:90px"><div class="prog-fill" style="width:7%;background:#d4820a"></div></div><span class="val">¥15万</span></div></div>
+              <div class="ov-row"><span class="lbl">現金・預金</span><div class="bar-wrap"><div class="prog-wrap" style="width:90px"><div class="prog-fill" style="width:9.3%;background:#1e7e50"></div></div><span class="val">¥20万</span></div></div>
+              <hr class="divider">
+              <div class="metric-row"><span class="m-lbl">家計純資産</span><span class="m-val g">¥ 117.0万</span></div>
+              <div class="metric-row"><span class="m-lbl">負債比率</span><span class="m-val">45.6%</span></div>
+              <div class="metric-row"><span class="m-lbl">不動産純資産</span><span class="m-val g">¥ 86.5万</span></div>
+            </div>
+          </div>
+          <div class="ov-card">
+            <div class="ov-head">CF計算書 CF — 月次キャッシュ <span class="arr" onclick="go('cf')">→</span></div>
+            <div class="ov-body">
+              <div style="display:flex;gap:10px;">
+                <div style="flex:1;text-align:center;padding:8px;background:#e6f6ee;border-radius:6px;"><div style="font-size:9px;color:#6a9a7a;margin-bottom:2px;">営業活動</div><div style="font-weight:700;color:#1e7e50;font-size:13px;">+¥13,700</div></div>
+                <div style="flex:1;text-align:center;padding:8px;background:#edf0f5;border-radius:6px;"><div style="font-size:9px;color:#7a8898;margin-bottom:2px;">投資活動</div><div style="font-weight:700;color:#3a4a5a;font-size:13px;">-¥4,000</div></div>
+                <div style="flex:1;text-align:center;padding:8px;background:#fef9e7;border-radius:6px;"><div style="font-size:9px;color:#9a7a2a;margin-bottom:2px;">財務活動</div><div style="font-weight:700;color:#c0392b;font-size:13px;">-¥4,200</div></div>
+              </div>
+              <hr class="divider">
+              <div class="metric-row"><span class="m-lbl">純キャッシュフロー</span><span class="m-val g">+ ¥ 5,500</span></div>
+              <div class="metric-row"><span class="m-lbl">月末現金残高</span><span class="m-val">¥ 50,500</span></div>
+              <div class="metric-row"><span class="m-lbl">月次貯蓄率</span><span class="m-val g">34.0%</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">月次収支トレンド（直近6ヶ月） <span class="sub">2025年11月 — 2026年4月</span></div>
+        <div class="chart-wrap">
+          <div class="bar-chart">
+            <div class="bar-grp"><div class="bar-col" style="height:58px;width:16px;background:#1e3a5f;border-radius:2px 2px 0 0"></div><div class="bar-col" style="height:38px;width:16px;background:#d4820a;border-radius:2px 2px 0 0"></div></div>
+            <div class="bar-grp"><div class="bar-col" style="height:58px;width:16px;background:#1e3a5f;border-radius:2px 2px 0 0"></div><div class="bar-col" style="height:40px;width:16px;background:#d4820a;border-radius:2px 2px 0 0"></div></div>
+            <div class="bar-grp"><div class="bar-col" style="height:58px;width:16px;background:#1e3a5f;border-radius:2px 2px 0 0"></div><div class="bar-col" style="height:43px;width:16px;background:#d4820a;border-radius:2px 2px 0 0"></div></div>
+            <div class="bar-grp"><div class="bar-col" style="height:58px;width:16px;background:#1e3a5f;border-radius:2px 2px 0 0"></div><div class="bar-col" style="height:39px;width:16px;background:#d4820a;border-radius:2px 2px 0 0"></div></div>
+            <div class="bar-grp"><div class="bar-col" style="height:58px;width:16px;background:#1e3a5f;border-radius:2px 2px 0 0"></div><div class="bar-col" style="height:38px;width:16px;background:#d4820a;border-radius:2px 2px 0 0"></div></div>
+            <div class="bar-grp"><div class="bar-col" style="height:58px;width:16px;background:#2c5282;border-radius:2px 2px 0 0;border:2px solid #4a90d9"></div><div class="bar-col" style="height:38px;width:16px;background:#e8a838;border-radius:2px 2px 0 0;border:2px solid #d4820a"></div></div>
+          </div>
+          <div class="bar-x-labels">
+            <div class="bar-x-lbl">11月</div><div class="bar-x-lbl">12月</div><div class="bar-x-lbl">1月</div>
+            <div class="bar-x-lbl">2月</div><div class="bar-x-lbl">3月</div>
+            <div class="bar-x-lbl" style="color:#1e3a5f;font-weight:700">4月▲</div>
+          </div>
+          <div class="chart-legend">
+            <span><span class="leg-dot" style="background:#1e3a5f"></span>月次収入 ¥25,000</span>
+            <span><span class="leg-dot" style="background:#d4820a"></span>月次支出 〜¥16,300〜16,500</span>
+            <span><span class="leg-dot" style="background:#1e7e50"></span>純利益 〜¥8,500〜8,800</span>
+          </div>
+        </div>
+      </div>
+    </div><!-- /home -->
+
+    <!-- ══════ P&L ══════ -->
+    <div class="page" id="page-pl">
+      <div class="ph-row page-header">
+        <div><div class="page-eyebrow">家庭財務</div><div class="page-title">損益計算書 P&L</div><div class="page-period"><strong>2026年4月</strong> vs 2026年3月 ｜ 収支・利益分析</div></div>
+        <div class="filter-group">
+          <select><option>2026年4月</option><option>2026年3月</option><option>2026年2月</option></select>
+          <select><option>月次比較</option><option>年次累計 YTD</option></select>
+        </div>
+      </div>
+      <div class="kpi-row">
+        <div class="kpi-card blue"><div class="kpi-label">月次収入合計</div><div class="kpi-value" data-dv="total_income">¥ 25,000</div><div class="kpi-change"><span class="neut">— 前月同額</span></div></div>
+        <div class="kpi-card red"><div class="kpi-label">月次支出合計</div><div class="kpi-value neg" data-dv="total_expenses">¥ 16,500</div><div class="kpi-change"><span class="down">▼ +¥200</span> 前月比増加</div></div>
+        <div class="kpi-card green"><div class="kpi-label">月次純利益</div><div class="kpi-value pos" data-dv="net_income">¥ 8,500</div><div class="kpi-change"><span class="down">▼ -¥200</span> 前月比</div></div>
+        <div class="kpi-card green"><div class="kpi-label">貯蓄率</div><div class="kpi-value pos" data-dv="savings_rate">34.0%</div><div class="kpi-change"><span class="down">▼ -0.8%</span> 前月比</div></div>
+      </div>
+      <div class="card">
+        <div class="card-header">損益計算書明細 — 収入・支出・純利益 <span class="sub">月次財務レポート</span></div>
+        <div class="tbl-wrap">
+        <table class="fin">
+          <thead><tr>
+            <th style="width:32%;text-align:left">項目</th>
+            <th style="width:7%">比率</th>
+            <th>2026年4月</th><th>2026年3月</th>
+            <th>増減率</th><th>増減額</th>
+            <th style="width:88px;text-align:center">トレンド</th>
+          </tr></thead>
+          <tbody>
+            <tr class="sec"><td colspan="7">▸ 一、収入 INCOME</td></tr>
+            <tr><td class="indent">パパの給与（手取り）</td><td class="pct-col">60%</td><td>¥15,000</td><td>¥15,000</td><td class="chg-nt">—</td><td class="chg-nt">—</td><td style="text-align:center"><svg class="spark" width="80" height="22"><polyline points="2,16 15,15 28,16 41,14 54,15 67,13 80,12" fill="none" stroke="#1e3a5f" stroke-width="1.8" stroke-linejoin="round"/></svg></td></tr>
+            <tr><td class="indent">ママの給与（手取り）</td><td class="pct-col">40%</td><td>¥10,000</td><td>¥10,000</td><td class="chg-nt">—</td><td class="chg-nt">—</td><td style="text-align:center"><svg class="spark" width="80" height="22"><polyline points="2,14 15,15 28,13 41,14 54,12 67,13 80,11" fill="none" stroke="#d4820a" stroke-width="1.8" stroke-linejoin="round"/></svg></td></tr>
+            <tr class="sub"><td>収入合計</td><td class="pct-col">100%</td><td>¥25,000</td><td>¥25,000</td><td class="chg-nt">—</td><td class="chg-nt">—</td><td></td></tr>
+            <tr class="sec"><td colspan="7">▸ 二、支出 EXPENSES</td></tr>
+            <tr><td class="indent">住宅ローン返済（利息含む）</td><td class="pct-col">36.4%</td><td>¥6,000</td><td>¥6,000</td><td class="chg-nt">—</td><td class="chg-nt">—</td><td style="text-align:center"><svg class="spark" width="80" height="22"><polyline points="2,11 80,11" fill="none" stroke="#1e3a5f" stroke-width="1.8"/></svg></td></tr>
+            <tr><td class="indent">車ローン返済（利息含む）</td><td class="pct-col">15.2%</td><td>¥2,500</td><td>¥2,500</td><td class="chg-nt">—</td><td class="chg-nt">—</td><td style="text-align:center"><svg class="spark" width="80" height="22"><polyline points="2,11 80,11" fill="none" stroke="#1e3a5f" stroke-width="1.8"/></svg></td></tr>
+            <tr><td class="indent">生活費（食費・日用品）</td><td class="pct-col">9.1%</td><td>¥1,500</td><td>¥1,400</td><td class="chg-dn">▼ +7.1%</td><td class="chg-dn">+¥100</td><td style="text-align:center"><svg class="spark" width="80" height="22"><polyline points="2,12 15,13 28,14 41,15 54,14 67,17 80,18" fill="none" stroke="#d4820a" stroke-width="1.8" stroke-linejoin="round"/></svg></td></tr>
+            <tr><td class="indent">水道光熱費</td><td class="pct-col">3.0%</td><td>¥500</td><td>¥600</td><td class="chg-up">▲ -16.7%</td><td class="chg-up">-¥100</td><td style="text-align:center"><svg class="spark" width="80" height="22"><polyline points="2,8 15,10 28,12 41,11 54,13 67,12 80,10" fill="none" stroke="#4a90d9" stroke-width="1.8" stroke-linejoin="round"/></svg></td></tr>
+            <tr><td class="indent">ガソリン代</td><td class="pct-col">4.8%</td><td>¥800</td><td>¥750</td><td class="chg-dn">▼ +6.7%</td><td class="chg-dn">+¥50</td><td style="text-align:center"><svg class="spark" width="80" height="22"><polyline points="2,13 15,11 28,15 41,12 54,14 67,13 80,15" fill="none" stroke="#d4820a" stroke-width="1.8" stroke-linejoin="round"/></svg></td></tr>
+            <tr><td class="indent">保険料（家族・自動車）</td><td class="pct-col">6.1%</td><td>¥1,000</td><td>¥1,000</td><td class="chg-nt">—</td><td class="chg-nt">—</td><td style="text-align:center"><svg class="spark" width="80" height="22"><polyline points="2,11 80,11" fill="none" stroke="#888" stroke-width="1.8"/></svg></td></tr>
+            <tr><td class="indent">税金（所得税・社会保険料）</td><td class="pct-col">9.1%</td><td>¥1,500</td><td>¥1,500</td><td class="chg-nt">—</td><td class="chg-nt">—</td><td style="text-align:center"><svg class="spark" width="80" height="22"><polyline points="2,11 80,11" fill="none" stroke="#888" stroke-width="1.8"/></svg></td></tr>
+            <tr><td class="indent">子ども教育費</td><td class="pct-col">10.3%</td><td>¥1,700</td><td>¥1,550</td><td class="chg-dn">▼ +9.7%</td><td class="chg-dn">+¥150</td><td style="text-align:center"><svg class="spark" width="80" height="22"><polyline points="2,14 15,14 28,15 41,14 54,15 67,16 80,18" fill="none" stroke="#d4820a" stroke-width="1.8" stroke-linejoin="round"/></svg></td></tr>
+            <tr><td class="indent">その他臨時支出</td><td class="pct-col">6.1%</td><td>¥1,000</td><td>¥1,000</td><td class="chg-nt">—</td><td class="chg-nt">—</td><td style="text-align:center"><svg class="spark" width="80" height="22"><polyline points="2,11 15,12 28,11 41,13 54,11 67,12 80,11" fill="none" stroke="#888" stroke-width="1.8"/></svg></td></tr>
+            <tr class="sub"><td>支出合計</td><td class="pct-col">100%</td><td>¥16,500</td><td>¥16,300</td><td class="chg-dn">▼ +1.2%</td><td class="chg-dn">+¥200</td><td></td></tr>
+            <tr class="net-pos"><td>＝ 月次純利益</td><td></td><td>¥8,500</td><td>¥8,700</td><td class="chg-dn" style="color:#922b21">▼ -2.3%</td><td class="chg-dn" style="color:#922b21">-¥200</td><td></td></tr>
+          </tbody>
+        </table>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header">主要財務指標 KEY RATIOS</div>
+        <div class="tbl-wrap">
+        <table class="fin">
+          <thead><tr><th style="text-align:left;width:35%">指標</th><th>2026年4月</th><th>2026年3月</th><th>増減</th><th style="text-align:left">説明</th></tr></thead>
+          <tbody>
+            <tr><td>貯蓄率</td><td>34.0%</td><td>34.8%</td><td class="chg-dn">▼ -0.8%</td><td style="text-align:left;color:#7a8898;font-size:10.5px">月次純利益 ÷ 月次収入合計</td></tr>
+            <tr><td>固定費比率</td><td>66.0%</td><td>65.2%</td><td class="chg-dn">▼ +0.8%</td><td style="text-align:left;color:#7a8898;font-size:10.5px">固定費 ÷ 収入合計</td></tr>
+            <tr><td>債務返済比率（DTI）</td><td>34.0%</td><td>34.0%</td><td class="chg-nt">—</td><td style="text-align:left;color:#7a8898;font-size:10.5px">（住宅ローン＋車ローン）÷ 収入合計</td></tr>
+            <tr><td>教育費比率</td><td>6.8%</td><td>6.2%</td><td class="chg-dn">▼ +0.6%</td><td style="text-align:left;color:#7a8898;font-size:10.5px">教育費 ÷ 収入合計</td></tr>
+          </tbody>
+        </table>
+        </div>
+      </div>
+    </div><!-- /pl -->
+
+    <!-- ══════ BS ══════ -->
+    <div class="page" id="page-bs">
+      <div class="ph-row page-header">
+        <div><div class="page-eyebrow">家庭財務</div><div class="page-title">貸借対照表 BS</div><div class="page-period"><strong>2026年4月末</strong> vs 2026年3月末 ｜ 財務状況スナップショット</div></div>
+        <div class="filter-group"><select><option>2026年4月</option><option>2026年3月</option><option>2026年2月</option></select></div>
+      </div>
+      <div class="kpi-row">
+        <div class="kpi-card blue"><div class="kpi-label">総資産</div><div class="kpi-value" data-dv="total_assets">¥ 215.0万</div><div class="kpi-change"><span class="up">▲ +¥3,000</span> 前月比</div></div>
+        <div class="kpi-card amber"><div class="kpi-label">総負債</div><div class="kpi-value" data-dv="total_liabs">¥ 98.0万</div><div class="kpi-change"><span class="up">▼ -¥8,300</span> 減少中</div></div>
+        <div class="kpi-card green"><div class="kpi-label">家計純資産</div><div class="kpi-value pos" data-dv="net_worth">¥ 117.0万</div><div class="kpi-change"><span class="up">▲ +¥11,300</span> 前月比</div></div>
+        <div class="kpi-card blue"><div class="kpi-label">負債比率</div><div class="kpi-value" data-dv="debt_ratio">45.6%</div><div class="kpi-change"><span class="up">▼ -0.4%</span> 改善中</div></div>
+      </div>
+
+      <div class="col2">
+        <div class="card" style="margin-bottom:0">
+          <div class="card-header">資産 ASSETS — 何を持っているか</div>
+          <div class="tbl-wrap">
+          <table class="fin">
+            <thead><tr><th style="text-align:left;width:38%">資産項目</th><th>比率</th><th>Apr-26</th><th>Mar-26</th><th>増減率</th><th>トレンド</th></tr></thead>
+            <tbody>
+              <tr class="sec"><td colspan="6">流動資産（短期）</td></tr>
+              <tr><td class="indent">現金・普通預金</td><td class="pct-col">2.3%</td><td>¥50,000</td><td>¥45,000</td><td class="chg-up">▲ +11.1%</td><td style="text-align:center"><svg class="spark" width="68" height="22"><polyline points="2,16 12,14 24,13 36,11 48,10 60,8 68,7" fill="none" stroke="#1e7e50" stroke-width="1.8" stroke-linejoin="round"/></svg></td></tr>
+              <tr><td class="indent">定期預金・投資信託</td><td class="pct-col">7.0%</td><td>¥150,000</td><td>¥150,000</td><td class="chg-nt">—</td><td style="text-align:center"><svg class="spark" width="68" height="22"><polyline points="2,11 68,11" fill="none" stroke="#1e3a5f" stroke-width="1.8"/></svg></td></tr>
+              <tr class="sub"><td>流動資産合計</td><td class="pct-col">9.3%</td><td>¥200,000</td><td>¥195,000</td><td class="chg-up">▲ +2.6%</td><td></td></tr>
+              <tr class="sec"><td colspan="6">非流動資産（長期）</td></tr>
+              <tr><td class="indent">不動産（市場評価額）</td><td class="pct-col">83.7%</td><td>¥1,800,000</td><td>¥1,800,000</td><td class="chg-nt">—</td><td style="text-align:center"><svg class="spark" width="68" height="22"><polyline points="2,13 12,12 24,11 36,13 48,11 60,10 68,9" fill="none" stroke="#1e3a5f" stroke-width="1.8" stroke-linejoin="round"/></svg></td></tr>
+              <tr><td class="indent">自動車（減価償却後）</td><td class="pct-col">7.0%</td><td>¥150,000</td><td>¥152,000</td><td class="chg-dn">▼ -1.3%</td><td style="text-align:center"><svg class="spark" width="68" height="22"><polyline points="2,8 12,9 24,11 36,12 48,13 60,15 68,16" fill="none" stroke="#d4820a" stroke-width="1.8" stroke-linejoin="round"/></svg></td></tr>
+              <tr class="sub"><td>非流動資産合計</td><td class="pct-col">90.7%</td><td>¥1,950,000</td><td>¥1,952,000</td><td class="chg-dn">▼ -0.1%</td><td></td></tr>
+              <tr class="tot"><td>資産合計</td><td class="pct-col">100%</td><td>¥2,150,000</td><td>¥2,147,000</td><td class="chg-up">▲ +0.1%</td><td></td></tr>
+            </tbody>
+          </table>
+          </div>
+        </div>
+        <div class="card" style="margin-bottom:0">
+          <div class="card-header">負債 LIABILITIES — 何を負っているか</div>
+          <div class="tbl-wrap">
+          <table class="fin">
+            <thead><tr><th style="text-align:left;width:38%">負債項目</th><th>比率</th><th>Apr-26</th><th>Mar-26</th><th>増減率</th><th>トレンド</th></tr></thead>
+            <tbody>
+              <tr class="sec"><td colspan="6">流動負債（短期）</td></tr>
+              <tr><td class="indent">当月未払金</td><td class="pct-col">0.5%</td><td>¥5,000</td><td>¥4,800</td><td class="chg-dn">▼ +4.2%</td><td style="text-align:center"><svg class="spark" width="68" height="22"><polyline points="2,12 12,13 24,13 36,14 48,13 60,14 68,15" fill="none" stroke="#c0392b" stroke-width="1.8" stroke-linejoin="round"/></svg></td></tr>
+              <tr class="sub"><td>流動負債合計</td><td class="pct-col">0.5%</td><td>¥5,000</td><td>¥4,800</td><td class="chg-dn">▼ +4.2%</td><td></td></tr>
+              <tr class="sec"><td colspan="6">非流動負債（長期）</td></tr>
+              <tr><td class="indent">住宅ローン残高</td><td class="pct-col">95.4%</td><td>¥935,000</td><td>¥941,000</td><td class="chg-up">▲ -0.6%</td><td style="text-align:center"><svg class="spark" width="68" height="22"><polyline points="2,6 12,7 24,9 36,11 48,13 60,15 68,17" fill="none" stroke="#1e7e50" stroke-width="1.8" stroke-linejoin="round"/></svg></td></tr>
+              <tr><td class="indent">車ローン残高</td><td class="pct-col">4.1%</td><td>¥40,000</td><td>¥42,500</td><td class="chg-up">▲ -5.9%</td><td style="text-align:center"><svg class="spark" width="68" height="22"><polyline points="2,5 12,7 24,10 36,12 48,14 60,16 68,19" fill="none" stroke="#1e7e50" stroke-width="1.8" stroke-linejoin="round"/></svg></td></tr>
+              <tr class="sub"><td>非流動負債合計</td><td class="pct-col">99.5%</td><td>¥975,000</td><td>¥983,500</td><td class="chg-up">▲ -0.9%</td><td></td></tr>
+              <tr class="tot"><td>負債合計</td><td class="pct-col">100%</td><td>¥980,000</td><td>¥988,300</td><td class="chg-up">▲ -0.8%</td><td></td></tr>
+            </tbody>
+          </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:16px">
+        <div class="card-header">純資産・主要指標 NET WORTH & KEY METRICS</div>
+        <div class="tbl-wrap">
+        <table class="fin">
+          <thead><tr><th style="text-align:left;width:32%">指標</th><th>Apr-26</th><th>Mar-26</th><th>増減率</th><th>増減額</th><th style="text-align:left">説明</th></tr></thead>
+          <tbody>
+            <tr class="net-pos"><td>家計純資産</td><td>¥1,170,000</td><td>¥1,158,700</td><td class="chg-up" style="color:#145a32">▲ +0.98%</td><td class="chg-up" style="color:#145a32">+¥11,300</td><td style="text-align:left;color:#2d7a4a;font-size:10.5px">総資産 − 総負債</td></tr>
+            <tr><td>負債比率</td><td>45.6%</td><td>46.0%</td><td class="chg-up">▲ 改善</td><td class="chg-up">-0.4%</td><td style="text-align:left;color:#7a8898;font-size:10.5px">総負債 ÷ 総資産</td></tr>
+            <tr><td>流動比率</td><td>40.0倍</td><td>40.6倍</td><td class="chg-nt">—</td><td>—</td><td style="text-align:left;color:#7a8898;font-size:10.5px">流動資産 ÷ 流動負債</td></tr>
+            <tr><td>不動産純資産</td><td>¥865,000</td><td>¥859,000</td><td class="chg-up">▲ +0.7%</td><td class="chg-up">+¥6,000</td><td style="text-align:left;color:#7a8898;font-size:10.5px">不動産市場価値 − 住宅ローン残高</td></tr>
+            <tr><td>車ローン残余期間</td><td colspan="2" style="text-align:center">約22ヶ月</td><td class="chg-up">▲ 減少中</td><td>—</td><td style="text-align:left;color:#7a8898;font-size:10.5px">月額返済 ¥2,500</td></tr>
+          </tbody>
+        </table>
+        </div>
+      </div>
+    </div><!-- /bs -->
+
+    <!-- ══════ CF ══════ -->
+    <div class="page" id="page-cf">
+      <div class="ph-row page-header">
+        <div><div class="page-eyebrow">家庭財務</div><div class="page-title">CF計算書</div><div class="page-period"><strong>2026年4月</strong> vs 2026年3月 ｜ キャッシュ収支分析</div></div>
+        <div class="filter-group">
+          <select><option>2026年4月</option><option>2026年3月</option><option>2026年2月</option></select>
+          <select><option>月次</option><option>年次累計</option></select>
+        </div>
+      </div>
+      <div class="kpi-row">
+        <div class="kpi-card green"><div class="kpi-label">営業活動によるCF</div><div class="kpi-value pos" data-dv="operating_cf">+¥13,700</div><div class="kpi-change"><span class="down">▼ -¥180</span> 前月比</div></div>
+        <div class="kpi-card blue"><div class="kpi-label">投資活動によるCF</div><div class="kpi-value neg">-¥4,000</div><div class="kpi-change"><span class="neut">— 定期預金積立</span></div></div>
+        <div class="kpi-card amber"><div class="kpi-label">財務活動によるCF</div><div class="kpi-value neg">-¥4,200</div><div class="kpi-change"><span class="neut">ローン元本返済</span></div></div>
+        <div class="kpi-card green"><div class="kpi-label">純キャッシュフロー</div><div class="kpi-value pos" data-dv="net_cf">+¥5,500</div><div class="kpi-change"><span class="down">▼ -¥200</span> 前月比</div></div>
+      </div>
+      <div class="card">
+        <div class="card-header">CF計算書明細 <span class="sub">営業・投資・財務 の3区分</span></div>
+        <div class="tbl-wrap">
+        <table class="fin">
+          <thead><tr><th style="text-align:left;width:36%">CF項目</th><th>2026年4月</th><th>2026年3月</th><th>増減率</th><th>増減額</th><th style="text-align:center">トレンド</th></tr></thead>
+          <tbody>
+            <tr class="sec"><td colspan="6">▸ 一、営業活動によるキャッシュフロー（日常収支）</td></tr>
+            <tr><td class="indent" style="color:#1e7e50!important">＋ パパの給与収入</td><td>+¥15,000</td><td>+¥15,000</td><td class="chg-nt">—</td><td class="chg-nt">—</td><td style="text-align:center"><svg class="spark" width="80" height="22"><polyline points="2,11 80,11" fill="none" stroke="#1e7e50" stroke-width="1.8"/></svg></td></tr>
+            <tr><td class="indent" style="color:#1e7e50!important">＋ ママの給与収入</td><td>+¥10,000</td><td>+¥10,000</td><td class="chg-nt">—</td><td class="chg-nt">—</td><td style="text-align:center"><svg class="spark" width="80" height="22"><polyline points="2,11 80,11" fill="none" stroke="#1e7e50" stroke-width="1.8"/></svg></td></tr>
+            <tr><td class="indent" style="color:#c0392b!important">− 生活費</td><td>-¥1,500</td><td>-¥1,400</td><td class="chg-dn">▼ +7.1%</td><td class="chg-dn">-¥100</td><td style="text-align:center"><svg class="spark" width="80" height="22"><polyline points="2,12 15,13 28,14 41,15 54,15 67,17 80,18" fill="none" stroke="#c0392b" stroke-width="1.8" stroke-linejoin="round"/></svg></td></tr>
+            <tr><td class="indent" style="color:#c0392b!important">− 水道光熱費</td><td>-¥500</td><td>-¥600</td><td class="chg-up">▲ -16.7%</td><td class="chg-up">+¥100</td><td style="text-align:center"><svg class="spark" width="80" height="22"><polyline points="2,8 15,10 28,12 41,11 54,12 67,11 80,10" fill="none" stroke="#d4820a" stroke-width="1.8" stroke-linejoin="round"/></svg></td></tr>
+            <tr><td class="indent" style="color:#c0392b!important">− ガソリン代</td><td>-¥800</td><td>-¥750</td><td class="chg-dn">▼ +6.7%</td><td class="chg-dn">-¥50</td><td style="text-align:center"><svg class="spark" width="80" height="22"><polyline points="2,13 15,11 28,15 41,12 54,14 67,13 80,15" fill="none" stroke="#c0392b" stroke-width="1.8" stroke-linejoin="round"/></svg></td></tr>
+            <tr><td class="indent" style="color:#c0392b!important">− 保険料</td><td>-¥1,000</td><td>-¥1,000</td><td class="chg-nt">—</td><td class="chg-nt">—</td><td style="text-align:center"><svg class="spark" width="80" height="22"><polyline points="2,11 80,11" fill="none" stroke="#888" stroke-width="1.8"/></svg></td></tr>
+            <tr><td class="indent" style="color:#c0392b!important">− 税金</td><td>-¥1,500</td><td>-¥1,500</td><td class="chg-nt">—</td><td class="chg-nt">—</td><td style="text-align:center"><svg class="spark" width="80" height="22"><polyline points="2,11 80,11" fill="none" stroke="#888" stroke-width="1.8"/></svg></td></tr>
+            <tr><td class="indent" style="color:#c0392b!important">− 子ども教育費</td><td>-¥1,700</td><td>-¥1,550</td><td class="chg-dn">▼ +9.7%</td><td class="chg-dn">-¥150</td><td style="text-align:center"><svg class="spark" width="80" height="22"><polyline points="2,14 15,14 28,15 41,14 54,16 67,17 80,18" fill="none" stroke="#c0392b" stroke-width="1.8" stroke-linejoin="round"/></svg></td></tr>
+            <tr><td class="indent" style="color:#c0392b!important">− 住宅ローン利息分</td><td>-¥3,000</td><td>-¥3,020</td><td class="chg-up">▲ -0.7%</td><td class="chg-up">+¥20</td><td style="text-align:center"><svg class="spark" width="80" height="22"><polyline points="2,7 15,8 28,10 41,12 54,13 67,15 80,16" fill="none" stroke="#1e7e50" stroke-width="1.8" stroke-linejoin="round"/></svg></td></tr>
+            <tr><td class="indent" style="color:#c0392b!important">− 車ローン利息分</td><td>-¥300</td><td>-¥310</td><td class="chg-up">▲ -3.2%</td><td class="chg-up">+¥10</td><td style="text-align:center"><svg class="spark" width="80" height="22"><polyline points="2,7 15,8 28,10 41,12 54,14 67,16 80,17" fill="none" stroke="#1e7e50" stroke-width="1.8" stroke-linejoin="round"/></svg></td></tr>
+            <tr><td class="indent" style="color:#c0392b!important">− その他支出</td><td>-¥1,000</td><td>-¥1,000</td><td class="chg-nt">—</td><td class="chg-nt">—</td><td style="text-align:center"><svg class="spark" width="80" height="22"><polyline points="2,11 15,11 28,12 41,11 54,12 67,11 80,11" fill="none" stroke="#888" stroke-width="1.8"/></svg></td></tr>
+            <tr class="sub"><td>営業活動CF合計</td><td>+¥13,700</td><td>+¥13,870</td><td class="chg-dn">▼ -1.2%</td><td class="chg-dn">-¥170</td><td></td></tr>
+            <tr class="sec"><td colspan="6">▸ 二、投資活動によるキャッシュフロー（資産の増減）</td></tr>
+            <tr><td class="indent" style="color:#c0392b!important">− 定期預金・投資信託への積立</td><td>-¥4,000</td><td>-¥4,000</td><td class="chg-nt">—</td><td class="chg-nt">—</td><td style="text-align:center"><svg class="spark" width="80" height="22"><polyline points="2,11 80,11" fill="none" stroke="#1e3a5f" stroke-width="1.8"/></svg></td></tr>
+            <tr class="sub"><td>投資活動CF合計</td><td>-¥4,000</td><td>-¥4,000</td><td class="chg-nt">—</td><td class="chg-nt">—</td><td></td></tr>
+            <tr class="sec"><td colspan="6">▸ 三、財務活動によるキャッシュフロー（ローン元本返済）</td></tr>
+            <tr><td class="indent" style="color:#c0392b!important">− 住宅ローン元本返済分</td><td>-¥3,000</td><td>-¥2,980</td><td class="chg-dn">▼ +0.7%</td><td class="chg-dn">-¥20</td><td style="text-align:center"><svg class="spark" width="80" height="22"><polyline points="2,17 15,15 28,14 41,12 54,11 67,10 80,9" fill="none" stroke="#1e7e50" stroke-width="1.8" stroke-linejoin="round"/></svg></td></tr>
+            <tr><td class="indent" style="color:#c0392b!important">− 車ローン元本返済分</td><td>-¥1,200</td><td>-¥1,190</td><td class="chg-dn">▼ +0.8%</td><td class="chg-dn">-¥10</td><td style="text-align:center"><svg class="spark" width="80" height="22"><polyline points="2,15 15,14 28,12 41,10 54,9 67,8 80,7" fill="none" stroke="#1e7e50" stroke-width="1.8" stroke-linejoin="round"/></svg></td></tr>
+            <tr class="sub"><td>財務活動CF合計</td><td>-¥4,200</td><td>-¥4,170</td><td class="chg-dn">▼ +0.7%</td><td class="chg-dn">-¥30</td><td></td></tr>
+            <tr class="net-pos"><td>＝ 純キャッシュフロー</td><td>+¥5,500</td><td>+¥5,700</td><td class="chg-dn" style="color:#922b21">▼ -3.5%</td><td class="chg-dn" style="color:#922b21">-¥200</td><td></td></tr>
+            <tr><td class="indent">＋ 前月末現金残高</td><td>¥45,000</td><td>¥39,300</td><td class="chg-up">▲ +14.5%</td><td class="chg-up">+¥5,700</td><td></td></tr>
+            <tr class="tot"><td>＝ 当月末現金残高</td><td>¥50,500</td><td>¥45,000</td><td class="chg-up">▲ +12.2%</td><td class="chg-up">+¥5,500</td><td></td></tr>
+          </tbody>
+        </table>
+        </div>
+      </div>
+      <div class="note">
+        <strong>住宅ローン内訳：</strong>月額返済 ¥6,000 ＝ 利息分 ¥3,000（営業活動CF）＋ 元本返済 ¥3,000（財務活動CF）。
+        車ローン月額 ¥2,500 ＝ 利息 ¥300 ＋ 元本 ¥1,200（＋差額は次月）。
+        返済が進むにつれて利息割合が減少し、元本割合が増加します。
+        投資活動の ¥4,000 は定期預金への積立で資産内振替のため損益に影響しません。
+      </div>
+    </div><!-- /cf -->
+
+    </div><!-- .content -->
+  </div><!-- .main -->
+</div><!-- .app-wrapper -->
+
+
+<!-- ════════════════════════════════
+     MOBILE VERSION
+════════════════════════════════ -->
+<div class="mobile-shell">
+  <!-- Header -->
+  <div class="m-header">
+    <div style="display:flex;align-items:center;gap:10px;">
+      <span style="font-size:28px;line-height:1;">🏠</span>
+      <div><div class="m-header-title">家庭財務</div><div class="m-header-sub">2026年4月 ｜ 3人家族</div></div>
+    </div>
+    <button class="dm-m-btn" onclick="openDataModal()">✏️</button>
+  </div>
+
+  <!-- Top tab strip -->
+  <div class="m-tabs" id="mTabStrip">
+    <div class="m-tab active" id="mtab-home" onclick="mgo('home')">📊 概要</div>
+    <div class="m-tab" id="mtab-pl"   onclick="mgo('pl')">📈 損益計算書</div>
+    <div class="m-tab" id="mtab-bs"   onclick="mgo('bs')">🏦 貸借対照表</div>
+    <div class="m-tab" id="mtab-cf"   onclick="mgo('cf')">💰 CF計算書</div>
+  </div>
+
+  <!-- Content -->
+  <div class="m-content">
+
+    <!-- 概要 -->
+    <div class="m-page active" id="m-page-home">
+      <div class="m-page-title">財務概要</div>
+      <div class="m-page-period"><strong>2026年4月</strong> ｜ 3人家族</div>
+
+      <div class="m-kpi-grid">
+        <div class="m-kpi green"><div class="m-kpi-label">月次純利益</div><div class="m-kpi-value pos" data-dv="net_income">¥8,500</div><div class="m-kpi-change"><span class="down">▼ -¥200</span></div></div>
+        <div class="m-kpi"><div class="m-kpi-label">総資産</div><div class="m-kpi-value" data-dv="total_assets">¥215.0万</div><div class="m-kpi-change"><span class="up">▲ +¥3,000</span></div></div>
+        <div class="m-kpi amber"><div class="m-kpi-label">総負債</div><div class="m-kpi-value" data-dv="total_liabs">¥98.0万</div><div class="m-kpi-change"><span class="up">▼ -¥8,300</span></div></div>
+        <div class="m-kpi green"><div class="m-kpi-label">家計純資産</div><div class="m-kpi-value pos" data-dv="net_worth">¥117.0万</div><div class="m-kpi-change"><span class="up">▲ +¥11,300</span></div></div>
+      </div>
+
+      <div class="m-card">
+        <div class="m-card-header">月次収支概要 <span class="arr" onclick="mgo('pl')">→</span></div>
+        <div class="m-sum-row"><span class="m-sum-label">パパの給与</span><span class="m-sum-val">¥15,000</span></div>
+        <div class="m-sum-row"><span class="m-sum-label">ママの給与</span><span class="m-sum-val">¥10,000</span></div>
+        <div class="m-sum-row"><span class="m-sum-label" style="font-weight:600">収入合計</span><span class="m-sum-val" style="font-weight:700">¥25,000</span></div>
+        <div class="m-sum-row"><span class="m-sum-label">支出合計</span><span class="m-sum-val neg">¥16,500</span></div>
+        <div class="m-net-row"><span>月次純利益</span><span>¥8,500</span></div>
+      </div>
+
+      <div class="m-card">
+        <div class="m-card-header">資産・負債概要 <span class="arr" onclick="mgo('bs')">→</span></div>
+        <div class="m-sum-row"><span class="m-sum-label">不動産（市場価値）</span><span class="m-sum-val">¥180万</span></div>
+        <div class="m-sum-row"><span class="m-sum-label">自動車（減価償却後）</span><span class="m-sum-val">¥15万</span></div>
+        <div class="m-sum-row"><span class="m-sum-label">現金・預金</span><span class="m-sum-val">¥20万</span></div>
+        <div class="m-sum-row"><span class="m-sum-label">住宅ローン残高</span><span class="m-sum-val neg">¥93.5万</span></div>
+        <div class="m-sum-row"><span class="m-sum-label">車ローン残高</span><span class="m-sum-val neg">¥4.0万</span></div>
+        <div class="m-net-row"><span>家計純資産</span><span>¥117.0万</span></div>
+      </div>
+
+      <div class="m-card">
+        <div class="m-card-header">キャッシュフロー概要 <span class="arr" onclick="mgo('cf')">→</span></div>
+        <div class="m-cf-boxes">
+          <div class="m-cf-box" style="background:#e6f6ee"><div class="m-kpi-label" style="color:#6a9a7a">営業活動</div><div class="m-kpi-value pos" style="font-size:15px">+¥13,700</div></div>
+          <div class="m-cf-box" style="background:#edf0f5"><div class="m-kpi-label">投資活動</div><div class="m-kpi-value" style="font-size:15px">-¥4,000</div></div>
+          <div class="m-cf-box" style="background:#fef9e7"><div class="m-kpi-label" style="color:#9a7a2a">財務活動</div><div class="m-kpi-value neg" style="font-size:15px">-¥4,200</div></div>
+        </div>
+        <div class="m-sum-row"><span class="m-sum-label">純キャッシュフロー</span><span class="m-sum-val pos">+¥5,500</span></div>
+        <div class="m-sum-row"><span class="m-sum-label">月末現金残高</span><span class="m-sum-val">¥50,500</span></div>
+        <div class="m-sum-row"><span class="m-sum-label">月次貯蓄率</span><span class="m-sum-val pos">34.0%</span></div>
+      </div>
+
+      <!-- Mini bar chart -->
+      <div class="m-card">
+        <div class="m-card-header">月次収支トレンド（直近6ヶ月）</div>
+        <div class="m-chart-wrap">
+          <div class="m-bar-chart">
+            <div class="m-bar-grp"><div class="m-bar-col" style="height:50px;width:14px;background:#1e3a5f;border-radius:2px 2px 0 0"></div><div class="m-bar-col" style="height:31px;width:14px;background:#d4820a;border-radius:2px 2px 0 0"></div></div>
+            <div class="m-bar-grp"><div class="m-bar-col" style="height:50px;width:14px;background:#1e3a5f;border-radius:2px 2px 0 0"></div><div class="m-bar-col" style="height:33px;width:14px;background:#d4820a;border-radius:2px 2px 0 0"></div></div>
+            <div class="m-bar-grp"><div class="m-bar-col" style="height:50px;width:14px;background:#1e3a5f;border-radius:2px 2px 0 0"></div><div class="m-bar-col" style="height:35px;width:14px;background:#d4820a;border-radius:2px 2px 0 0"></div></div>
+            <div class="m-bar-grp"><div class="m-bar-col" style="height:50px;width:14px;background:#1e3a5f;border-radius:2px 2px 0 0"></div><div class="m-bar-col" style="height:32px;width:14px;background:#d4820a;border-radius:2px 2px 0 0"></div></div>
+            <div class="m-bar-grp"><div class="m-bar-col" style="height:50px;width:14px;background:#1e3a5f;border-radius:2px 2px 0 0"></div><div class="m-bar-col" style="height:31px;width:14px;background:#d4820a;border-radius:2px 2px 0 0"></div></div>
+            <div class="m-bar-grp"><div class="m-bar-col" style="height:50px;width:14px;background:#2c5282;border-radius:2px 2px 0 0;border:2px solid #4a90d9"></div><div class="m-bar-col" style="height:31px;width:14px;background:#e8a838;border-radius:2px 2px 0 0;border:2px solid #d4820a"></div></div>
+          </div>
+          <div class="m-bar-x-labels">
+            <div class="m-bar-x-lbl">11月</div><div class="m-bar-x-lbl">12月</div><div class="m-bar-x-lbl">1月</div>
+            <div class="m-bar-x-lbl">2月</div><div class="m-bar-x-lbl">3月</div>
+            <div class="m-bar-x-lbl" style="color:#1e3a5f;font-weight:700">4月</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 損益 P&L -->
+    <div class="m-page" id="m-page-pl">
+      <div class="m-page-title">損益計算書 P&L</div>
+      <div class="m-page-period"><strong>2026年4月</strong> vs 2026年3月</div>
+
+      <div class="m-kpi-grid">
+        <div class="m-kpi"><div class="m-kpi-label">月次収入</div><div class="m-kpi-value" data-dv="total_income">¥25,000</div><div class="m-kpi-change"><span class="neut">— 前月同額</span></div></div>
+        <div class="m-kpi red"><div class="m-kpi-label">月次支出</div><div class="m-kpi-value neg" data-dv="total_expenses">¥16,500</div><div class="m-kpi-change"><span class="down">▼ +¥200</span></div></div>
+        <div class="m-kpi green"><div class="m-kpi-label">月次純利益</div><div class="m-kpi-value pos" data-dv="net_income">¥8,500</div><div class="m-kpi-change"><span class="down">▼ -¥200</span></div></div>
+        <div class="m-kpi green"><div class="m-kpi-label">貯蓄率</div><div class="m-kpi-value pos" data-dv="savings_rate">34.0%</div><div class="m-kpi-change"><span class="down">▼ -0.8%</span></div></div>
+      </div>
+
+      <div class="m-card">
+        <div class="m-card-header">収入 INCOME</div>
+        <div class="m-sum-row"><span class="m-sum-label">パパの給与（手取り）</span><span class="m-sum-val pos">¥15,000</span></div>
+        <div class="m-sum-row"><span class="m-sum-label">ママの給与（手取り）</span><span class="m-sum-val pos">¥10,000</span></div>
+        <div class="m-total-row"><span>収入合計</span><span>¥25,000</span></div>
+      </div>
+
+      <div class="m-card">
+        <div class="m-card-header">支出 EXPENSES</div>
+        <div class="m-sec-row">固定費</div>
+        <div class="m-sum-row"><span class="m-sum-label">住宅ローン返済</span><span class="m-sum-val neg">¥6,000</span></div>
+        <div class="m-sum-row"><span class="m-sum-label">車ローン返済</span><span class="m-sum-val neg">¥2,500</span></div>
+        <div class="m-sum-row"><span class="m-sum-label">保険料</span><span class="m-sum-val neg">¥1,000</span></div>
+        <div class="m-sum-row"><span class="m-sum-label">税金</span><span class="m-sum-val neg">¥1,500</span></div>
+        <div class="m-sec-row">変動費</div>
+        <div class="m-sum-row"><span class="m-sum-label">生活費（食費・日用品）</span><span class="m-sum-val neg">¥1,500</span></div>
+        <div class="m-sum-row"><span class="m-sum-label">水道光熱費</span><span class="m-sum-val neg">¥500</span></div>
+        <div class="m-sum-row"><span class="m-sum-label">ガソリン代</span><span class="m-sum-val neg">¥800</span></div>
+        <div class="m-sum-row"><span class="m-sum-label">子ども教育費</span><span class="m-sum-val neg">¥1,700</span></div>
+        <div class="m-sum-row"><span class="m-sum-label">その他臨時支出</span><span class="m-sum-val neg">¥1,000</span></div>
+        <div class="m-total-row"><span>支出合計</span><span>¥16,500</span></div>
+      </div>
+
+      <div class="m-card">
+        <div class="m-net-row"><span>月次純利益</span><span>¥8,500</span></div>
+        <div class="m-sum-row"><span class="m-sum-label">貯蓄率</span><span class="m-sum-val pos">34.0%</span></div>
+        <div class="m-sum-row"><span class="m-sum-label">債務返済比率（DTI）</span><span class="m-sum-val">34.0%</span></div>
+      </div>
+    </div>
+
+    <!-- 貸借対照表 BS -->
+    <div class="m-page" id="m-page-bs">
+      <div class="m-page-title">貸借対照表 BS</div>
+      <div class="m-page-period"><strong>2026年4月末</strong></div>
+
+      <div class="m-kpi-grid">
+        <div class="m-kpi"><div class="m-kpi-label">総資産</div><div class="m-kpi-value" data-dv="total_assets">¥215.0万</div><div class="m-kpi-change"><span class="up">▲ +¥3,000</span></div></div>
+        <div class="m-kpi amber"><div class="m-kpi-label">総負債</div><div class="m-kpi-value" data-dv="total_liabs">¥98.0万</div><div class="m-kpi-change"><span class="up">▼ -¥8,300</span></div></div>
+        <div class="m-kpi green"><div class="m-kpi-label">家計純資産</div><div class="m-kpi-value pos" data-dv="net_worth">¥117.0万</div><div class="m-kpi-change"><span class="up">▲ +¥11,300</span></div></div>
+        <div class="m-kpi"><div class="m-kpi-label">負債比率</div><div class="m-kpi-value" data-dv="debt_ratio">45.6%</div><div class="m-kpi-change"><span class="up">▼ 改善中</span></div></div>
+      </div>
+
+      <div class="m-card">
+        <div class="m-card-header">資産 ASSETS</div>
+        <div class="m-sec-row">流動資産</div>
+        <div class="m-sum-row"><span class="m-sum-label">現金・普通預金</span><span class="m-sum-val">¥50,000</span></div>
+        <div class="m-sum-row"><span class="m-sum-label">定期預金・投資信託</span><span class="m-sum-val">¥150,000</span></div>
+        <div class="m-sec-row">非流動資産</div>
+        <div class="m-sum-row"><span class="m-sum-label">不動産（市場評価額）</span><span class="m-sum-val">¥1,800,000</span></div>
+        <div class="m-sum-row"><span class="m-sum-label">自動車（減価償却後）</span><span class="m-sum-val">¥150,000</span></div>
+        <div class="m-total-row"><span>資産合計</span><span>¥2,150,000</span></div>
+      </div>
+
+      <div class="m-card">
+        <div class="m-card-header">負債 LIABILITIES</div>
+        <div class="m-sec-row">流動負債</div>
+        <div class="m-sum-row"><span class="m-sum-label">当月未払金</span><span class="m-sum-val neg">¥5,000</span></div>
+        <div class="m-sec-row">非流動負債</div>
+        <div class="m-sum-row"><span class="m-sum-label">住宅ローン残高</span><span class="m-sum-val neg">¥935,000</span></div>
+        <div class="m-sum-row"><span class="m-sum-label">車ローン残高</span><span class="m-sum-val neg">¥40,000</span></div>
+        <div class="m-total-row"><span>負債合計</span><span>¥980,000</span></div>
+      </div>
+
+      <div class="m-card">
+        <div class="m-net-row"><span>家計純資産</span><span>¥1,170,000</span></div>
+        <div class="m-sum-row"><span class="m-sum-label">負債比率</span><span class="m-sum-val">45.6%</span></div>
+        <div class="m-sum-row"><span class="m-sum-label">不動産純資産</span><span class="m-sum-val pos">¥865,000</span></div>
+        <div class="m-sum-row"><span class="m-sum-label">車ローン残余期間</span><span class="m-sum-val">約22ヶ月</span></div>
+      </div>
+    </div>
+
+    <!-- CF計算書 -->
+    <div class="m-page" id="m-page-cf">
+      <div class="m-page-title">CF計算書</div>
+      <div class="m-page-period"><strong>2026年4月</strong></div>
+
+      <div class="m-kpi-grid">
+        <div class="m-kpi green"><div class="m-kpi-label">営業活動CF</div><div class="m-kpi-value pos" style="font-size:16px" data-dv="operating_cf">+¥13,700</div><div class="m-kpi-change"><span class="down">▼ -¥180</span></div></div>
+        <div class="m-kpi"><div class="m-kpi-label">投資活動CF</div><div class="m-kpi-value neg" style="font-size:16px">-¥4,000</div><div class="m-kpi-change"><span class="neut">定期積立</span></div></div>
+        <div class="m-kpi amber"><div class="m-kpi-label">財務活動CF</div><div class="m-kpi-value neg" style="font-size:16px">-¥4,200</div><div class="m-kpi-change"><span class="neut">元本返済</span></div></div>
+        <div class="m-kpi green"><div class="m-kpi-label">純キャッシュフロー</div><div class="m-kpi-value pos" style="font-size:16px" data-dv="net_cf">+¥5,500</div><div class="m-kpi-change"><span class="down">▼ -¥200</span></div></div>
+      </div>
+
+      <div class="m-card">
+        <div class="m-card-header">① 営業活動（日常収支）</div>
+        <div class="m-sum-row"><span class="m-sum-label">＋ パパの給与収入</span><span class="m-sum-val pos">+¥15,000</span></div>
+        <div class="m-sum-row"><span class="m-sum-label">＋ ママの給与収入</span><span class="m-sum-val pos">+¥10,000</span></div>
+        <div class="m-sum-row"><span class="m-sum-label">− 生活費・水道光熱費</span><span class="m-sum-val neg">-¥2,000</span></div>
+        <div class="m-sum-row"><span class="m-sum-label">− ガソリン代・保険料・税金</span><span class="m-sum-val neg">-¥3,300</span></div>
+        <div class="m-sum-row"><span class="m-sum-label">− 子ども教育費・その他</span><span class="m-sum-val neg">-¥2,700</span></div>
+        <div class="m-sum-row"><span class="m-sum-label">− ローン利息分合計</span><span class="m-sum-val neg">-¥3,300</span></div>
+        <div class="m-total-row"><span>営業活動CF計</span><span>+¥13,700</span></div>
+      </div>
+
+      <div class="m-card">
+        <div class="m-card-header">② 投資活動（資産増減）</div>
+        <div class="m-sum-row"><span class="m-sum-label">− 定期預金・投資信託積立</span><span class="m-sum-val neg">-¥4,000</span></div>
+        <div class="m-total-row"><span>投資活動CF計</span><span>-¥4,000</span></div>
+      </div>
+
+      <div class="m-card">
+        <div class="m-card-header">③ 財務活動（ローン元本返済）</div>
+        <div class="m-sum-row"><span class="m-sum-label">− 住宅ローン元本返済</span><span class="m-sum-val neg">-¥3,000</span></div>
+        <div class="m-sum-row"><span class="m-sum-label">− 車ローン元本返済</span><span class="m-sum-val neg">-¥1,200</span></div>
+        <div class="m-total-row"><span>財務活動CF計</span><span>-¥4,200</span></div>
+      </div>
+
+      <div class="m-card">
+        <div class="m-net-row"><span>純キャッシュフロー</span><span>+¥5,500</span></div>
+        <div class="m-sum-row"><span class="m-sum-label">前月末現金残高</span><span class="m-sum-val">¥45,000</span></div>
+        <div class="m-total-row"><span>当月末現金残高</span><span>¥50,500</span></div>
+      </div>
+
+      <div class="m-note">住宅ローン月額¥6,000 ＝ 利息分¥3,000（営業CF）＋ 元本¥3,000（財務CF）</div>
+    </div>
+
+  </div><!-- .m-content -->
+
+</div><!-- .mobile-shell -->
+
+
+<script>
+  /* ── Desktop navigation ── */
+  function go(tab, sidebarItem) {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.getElementById('tab-' + tab).classList.add('active');
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.getElementById('page-' + tab).classList.add('active');
+    document.querySelectorAll('.sidebar-nav-item').forEach(n => n.classList.remove('active'));
+    if (sidebarItem) {
+      sidebarItem.classList.add('active');
+    } else {
+      const map = { home: 0, pl: 1, bs: 2, cf: 3 };
+      const items = document.querySelectorAll('.sidebar-nav-item');
+      if (items[map[tab]]) items[map[tab]].classList.add('active');
+    }
+  }
+
+  /* ── Sidebar toggle ── */
+  let sidebarOpen = true;
+  function toggleSidebar() {
+    const sidebar = document.getElementById('sidebar');
+    const btn     = document.getElementById('toggleBtn');
+    sidebarOpen = !sidebarOpen;
+    if (sidebarOpen) {
+      sidebar.classList.remove('collapsed');
+      btn.textContent = '‹';
+      btn.classList.remove('collapsed');
+      btn.title = 'サイドバーを折りたたむ';
+    } else {
+      sidebar.classList.add('collapsed');
+      btn.textContent = '›';
+      btn.classList.add('collapsed');
+      btn.title = 'サイドバーを表示';
+    }
+  }
+
+  /* ── Mobile navigation ── */
+  function mgo(tab) {
+    document.querySelectorAll('.m-page').forEach(p => p.classList.remove('active'));
+    document.getElementById('m-page-' + tab).classList.add('active');
+    // 上部タブ
+    document.querySelectorAll('.m-tab').forEach(t => t.classList.remove('active'));
+    const topTab = document.getElementById('mtab-' + tab);
+    if (topTab) {
+      topTab.classList.add('active');
+      // アクティブタブが見えるようにスクロール
+      topTab.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+    }
+    // コンテンツを一番上にスクロール
+    const content = document.querySelector('.m-content');
+    if (content) content.scrollTop = 0;
+  }
+
+  /* ══════════════════════════════════════
+     AI チャットウィジェット
+  ══════════════════════════════════════ */
+  let chatConvId = '';
+  let chatOpen   = false;
+
+  function toggleChat() {
+    chatOpen = !chatOpen;
+    document.getElementById('chatPanel').classList.toggle('open', chatOpen);
+    document.getElementById('chatOverlay').classList.toggle('open', chatOpen);
+    if (chatOpen) {
+      setTimeout(() => document.getElementById('chInput').focus(), 280);
+    }
+  }
+
+  function appendCMsg(text, role) {
+    const box = document.getElementById('chMessages');
+    const d   = document.createElement('div');
+    d.className = `cmsg ${role}`;
+    // 簡単なマークダウン変換（太字、改行）
+    const html = text
+      .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+      .replace(/\n/g, '<br>');
+    d.innerHTML = `<div class="cbubble">${html}</div>`;
+    box.appendChild(d);
+    box.scrollTop = box.scrollHeight;
+    return d;
+  }
+
+  function showTyping() {
+    const box = document.getElementById('chMessages');
+    const d   = document.createElement('div');
+    d.className = 'cmsg ai'; d.id = 'chTyping';
+    d.innerHTML = '<div class="cbubble"><span class="tdot"></span><span class="tdot"></span><span class="tdot"></span></div>';
+    box.appendChild(d); box.scrollTop = box.scrollHeight;
+  }
+  function removeTyping() { const e = document.getElementById('chTyping'); if(e) e.remove(); }
+
+  /* ══════════════════════════════════════
+     Data Management System
+  ══════════════════════════════════════ */
+  const DM = {
+    STORE_KEY: 'kakeibo_data',
+    FIELDS: {
+      income: [
+        { key:'papa_salary', label:'パパの給与（手取り）', default:15000 },
+        { key:'mama_salary', label:'ママの給与（手取り）', default:10000 },
+      ],
+      expenses: [
+        { key:'mortgage',  label:'住宅ローン返済',       default:6000  },
+        { key:'car_loan',  label:'車ローン返済',         default:2500  },
+        { key:'living',    label:'生活費（食費・日用品）', default:1500 },
+        { key:'utilities', label:'水道光熱費',           default:500   },
+        { key:'gas',       label:'ガソリン代',           default:800   },
+        { key:'insurance', label:'保険料',               default:1000  },
+        { key:'tax',       label:'税金',                 default:1500  },
+        { key:'education', label:'子ども教育費',         default:1700  },
+        { key:'other',     label:'その他臨時支出',       default:1000  },
+      ],
+      assets: [
+        { key:'cash',         label:'現金・普通預金',       default:50000   },
+        { key:'term_deposit', label:'定期預金・投資信託',   default:150000  },
+        { key:'real_estate',  label:'不動産（市場評価額）', default:1800000 },
+        { key:'car_value',    label:'自動車（減価償却後）', default:150000  },
+      ],
+      liabilities: [
+        { key:'mortgage_balance', label:'住宅ローン残高',         default:935000 },
+        { key:'car_loan_balance', label:'車ローン残高',           default:40000  },
+        { key:'other_payables',   label:'当月未払金',             default:5000   },
+        { key:'mortgage_interest',label:'住宅ローン利息（月額）', default:3000   },
+        { key:'car_interest',     label:'車ローン利息（月額）',   default:300    },
+      ],
+    },
+    loadAll()  { try { return JSON.parse(localStorage.getItem(this.STORE_KEY)||'{}'); } catch{return {};} },
+    saveAll(d) { localStorage.setItem(this.STORE_KEY, JSON.stringify(d)); },
+    getMonth(month) {
+      const all = this.loadAll();
+      if (all[month]) return all[month];
+      const d = {};
+      ['income','expenses','assets','liabilities'].forEach(cat => {
+        d[cat]={};
+        this.FIELDS[cat].forEach(f => { d[cat][f.key]=f.default; });
+      });
+      return d;
+    },
+    saveMonth(month,data) { const all=this.loadAll(); all[month]=data; this.saveAll(all); },
+    compute(d) {
+      const inc=d.income, exp=d.expenses, ast=d.assets, lib=d.liabilities;
+      const total_income   = (inc.papa_salary||0)+(inc.mama_salary||0);
+      const total_expenses = Object.values(exp).reduce((s,v)=>s+(v||0),0);
+      const net_income     = total_income - total_expenses;
+      const savings_rate   = total_income ? net_income/total_income*100 : 0;
+      const total_assets   = (ast.cash||0)+(ast.term_deposit||0)+(ast.real_estate||0)+(ast.car_value||0);
+      const total_liabilities=(lib.mortgage_balance||0)+(lib.car_loan_balance||0)+(lib.other_payables||0);
+      const net_worth      = total_assets - total_liabilities;
+      const debt_ratio     = total_assets ? total_liabilities/total_assets*100 : 0;
+      const mi=lib.mortgage_interest||0, ci=lib.car_interest||0;
+      const operating_cf   = total_income-(exp.living||0)-(exp.utilities||0)-(exp.gas||0)-(exp.insurance||0)-(exp.tax||0)-(exp.education||0)-(exp.other||0)-mi-ci;
+      const investing_cf   = -((ast.term_deposit||0)>0 ? 4000 : 0);
+      const financing_cf   = -(((exp.mortgage||0)-mi)+((exp.car_loan||0)-ci));
+      const net_cf         = operating_cf + investing_cf + financing_cf;
+      return { total_income,total_expenses,net_income,savings_rate,total_assets,total_liabilities,net_worth,debt_ratio,operating_cf,investing_cf,financing_cf,net_cf };
+    },
+  };
+
+  let currentDisplayMonth = '2026-04';
+  const fmt     = n => n===undefined ? '—' : Math.abs(n)>=10000 ? `¥${(n/10000).toFixed(1)}万` : `¥${n.toLocaleString()}`;
+  const fmtFull = n => n===undefined ? '—' : `¥${Math.round(n).toLocaleString()}`;
+  const fmtRate = n => `${n.toFixed(1)}%`;
+  const dv = (key,val) => document.querySelectorAll(`[data-dv="${key}"]`).forEach(el=>el.textContent=val);
+
+  function renderDashboard(month) {
+    currentDisplayMonth = month;
+    const d=DM.getMonth(month), c=DM.compute(d);
+    dv('net_income',    fmtFull(c.net_income));
+    dv('total_assets',  fmt(c.total_assets));
+    dv('total_liabs',   fmt(c.total_liabilities));
+    dv('net_worth',     fmt(c.net_worth));
+    dv('savings_rate',  fmtRate(c.savings_rate));
+    dv('debt_ratio',    fmtRate(c.debt_ratio));
+    dv('total_income',  fmtFull(c.total_income));
+    dv('total_expenses',fmtFull(c.total_expenses));
+    dv('operating_cf',  `+${fmtFull(Math.max(0,c.operating_cf))}`);
+    dv('net_cf',        `+${fmtFull(Math.max(0,c.net_cf))}`);
+    dv('papa_salary',   fmtFull(d.income.papa_salary));
+    dv('mama_salary',   fmtFull(d.income.mama_salary));
+    dv('exp_mortgage',  fmtFull(d.expenses.mortgage));
+    dv('exp_car_loan',  fmtFull(d.expenses.car_loan));
+    dv('exp_living',    fmtFull(d.expenses.living));
+    dv('exp_utilities', fmtFull(d.expenses.utilities));
+    dv('exp_gas',       fmtFull(d.expenses.gas));
+    dv('exp_insurance', fmtFull(d.expenses.insurance));
+    dv('exp_tax',       fmtFull(d.expenses.tax));
+    dv('exp_education', fmtFull(d.expenses.education));
+    dv('exp_other',     fmtFull(d.expenses.other));
+    dv('ast_cash',          fmtFull(d.assets.cash));
+    dv('ast_term_deposit',  fmtFull(d.assets.term_deposit));
+    dv('ast_real_estate',   fmtFull(d.assets.real_estate));
+    dv('ast_car',           fmtFull(d.assets.car_value));
+    dv('ast_total',         fmtFull(c.total_assets));
+    dv('lib_mortgage',      fmtFull(d.liabilities.mortgage_balance));
+    dv('lib_car',           fmtFull(d.liabilities.car_loan_balance));
+    dv('lib_payables',      fmtFull(d.liabilities.other_payables));
+    dv('lib_total',         fmtFull(c.total_liabilities));
+    dv('lib_net_worth',     fmtFull(c.net_worth));
+  }
+
+  let dmCurrentMonth='2026-04';
+  function openDataModal() {
+    dmCurrentMonth = currentDisplayMonth;
+    const sel = document.getElementById('dmMonthSel');
+    if (sel) sel.value = dmCurrentMonth;
+    switchDMTab('pl');
+    populateDMForms(dmCurrentMonth);
+    document.getElementById('dmOverlay').classList.add('open');
+  }
+  function closeDataModal() { document.getElementById('dmOverlay').classList.remove('open'); }
+  function switchDMTab(t) {
+    document.querySelectorAll('.dm-tab').forEach(el=>el.classList.remove('active'));
+    document.querySelectorAll('.dm-sec').forEach(el=>el.classList.remove('active'));
+    document.getElementById('dmTab-'+t).classList.add('active');
+    document.getElementById('dmSec-'+t).classList.add('active');
+  }
+  function onDMMonthChange() {
+    dmCurrentMonth = document.getElementById('dmMonthSel').value;
+    populateDMForms(dmCurrentMonth);
+  }
+  function populateDMForms(month) {
+    const d = DM.getMonth(month);
+    ['income','expenses','assets','liabilities'].forEach(cat=>{
+      DM.FIELDS[cat].forEach(f=>{
+        const el=document.getElementById('dmf-'+f.key);
+        if(el) el.value = d[cat]?.[f.key] ?? f.default;
+      });
+    });
+    renderDMHistory();
+  }
+  function saveMonthData() {
+    const data={income:{},expenses:{},assets:{},liabilities:{}};
+    ['income','expenses','assets','liabilities'].forEach(cat=>{
+      DM.FIELDS[cat].forEach(f=>{
+        const el=document.getElementById('dmf-'+f.key);
+        data[cat][f.key]=parseFloat(el?.value||0)||0;
+      });
+    });
+    DM.saveMonth(dmCurrentMonth,data);
+    renderDashboard(dmCurrentMonth);
+    renderDMHistory();
+    const n=document.getElementById('dmSavedNote');
+    n.style.display='block';
+    setTimeout(()=>n.style.display='none',2500);
+  }
+  function renderDMHistory() {
+    const all=DM.loadAll(), months=Object.keys(all).sort().reverse();
+    const el=document.getElementById('dmHistoryList');
+    if(!el)return;
+    if(!months.length){el.innerHTML='<div style="padding:12px;text-align:center;color:#4a6a8a;font-size:12px">データなし</div>';return;}
+    el.innerHTML=months.map(m=>{
+      const c=DM.compute(all[m]);
+      return `<div class="dm-hist-row">
+        <span class="dm-hist-m">${m}</span>
+        <span>収入 ${fmtFull(c.total_income)}</span>
+        <span style="color:${c.net_income>=0?'#1e7e50':'#c0392b'}">純利益 ${fmtFull(c.net_income)}</span>
+        <button onclick="deleteDMMonth('${m}')" style="background:none;border:none;color:#c0392b;cursor:pointer;font-size:13px">✕</button>
+      </div>`;
+    }).join('');
+  }
+  function deleteDMMonth(m){
+    if(!confirm(`${m} のデータを削除しますか？`))return;
+    const all=DM.loadAll(); delete all[m]; DM.saveAll(all); renderDMHistory();
+  }
+  function exportCSV(type){
+    const all=DM.loadAll();
+    const months=Object.keys(all).sort();
+    if(!months.length){alert('データがありません。先にデータを入力して保存してください。');return;}
+    let csv='';
+    if(type==='combined'){
+      csv='Year,Month,レポート種別,大区分,項目,金額\n';
+      months.forEach(m=>{
+        const[yr,mo]=m.split('-'), d=all[m], c=DM.compute(d);
+        csv+=`${yr},${mo},PL,収入,パパの給与,${d.income.papa_salary||0}\n`;
+        csv+=`${yr},${mo},PL,収入,ママの給与,${d.income.mama_salary||0}\n`;
+        csv+=`${yr},${mo},PL,収入合計,,${c.total_income}\n`;
+        DM.FIELDS.expenses.forEach(f=>csv+=`${yr},${mo},PL,支出,${f.label},${-(d.expenses[f.key]||0)}\n`);
+        csv+=`${yr},${mo},PL,支出合計,,${-c.total_expenses}\n`;
+        csv+=`${yr},${mo},PL,純利益,,${c.net_income}\n`;
+        csv+=`${yr},${mo},PL,貯蓄率,,${c.savings_rate.toFixed(2)}\n`;
+        DM.FIELDS.assets.forEach(f=>csv+=`${yr},${mo},BS,資産,${f.label},${d.assets[f.key]||0}\n`);
+        csv+=`${yr},${mo},BS,資産合計,,${c.total_assets}\n`;
+        DM.FIELDS.liabilities.filter(f=>!f.key.includes('interest')).forEach(f=>csv+=`${yr},${mo},BS,負債,${f.label},${d.liabilities[f.key]||0}\n`);
+        csv+=`${yr},${mo},BS,負債合計,,${c.total_liabilities}\n`;
+        csv+=`${yr},${mo},BS,純資産,,${c.net_worth}\n`;
+        csv+=`${yr},${mo},BS,負債比率,,${c.debt_ratio.toFixed(2)}\n`;
+        csv+=`${yr},${mo},CF,営業活動,営業CF,${c.operating_cf}\n`;
+        csv+=`${yr},${mo},CF,投資活動,投資CF,${c.investing_cf}\n`;
+        csv+=`${yr},${mo},CF,財務活動,財務CF,${c.financing_cf}\n`;
+        csv+=`${yr},${mo},CF,純キャッシュフロー,,${c.net_cf}\n`;
+      });
+    } else if(type==='pl'){
+      csv='年月,項目,金額\n';
+      months.forEach(m=>{
+        const d=all[m],c=DM.compute(d);
+        csv+=`${m},パパの給与,${d.income.papa_salary||0}\n`;
+        csv+=`${m},ママの給与,${d.income.mama_salary||0}\n`;
+        csv+=`${m},収入合計,${c.total_income}\n`;
+        DM.FIELDS.expenses.forEach(f=>csv+=`${m},${f.label},${-(d.expenses[f.key]||0)}\n`);
+        csv+=`${m},支出合計,${-c.total_expenses}\n`;
+        csv+=`${m},純利益,${c.net_income}\n`;
+        csv+=`${m},貯蓄率,${c.savings_rate.toFixed(2)}\n`;
+      });
+    } else if(type==='bs'){
+      csv='年月,区分,項目,金額\n';
+      months.forEach(m=>{
+        const d=all[m],c=DM.compute(d);
+        DM.FIELDS.assets.forEach(f=>csv+=`${m},資産,${f.label},${d.assets[f.key]||0}\n`);
+        csv+=`${m},資産,合計,${c.total_assets}\n`;
+        DM.FIELDS.liabilities.filter(f=>!f.key.includes('interest')).forEach(f=>csv+=`${m},負債,${f.label},${d.liabilities[f.key]||0}\n`);
+        csv+=`${m},負債,合計,${c.total_liabilities}\n`;
+        csv+=`${m},純資産,,${c.net_worth}\n`;
+      });
+    }
+    const blob=new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8;'});
+    const url=URL.createObjectURL(blob), a=document.createElement('a');
+    a.href=url; a.download=`家庭財務_${type}_${new Date().toISOString().slice(0,10)}.csv`; a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  // Init: load default data if empty
+  (function init(){
+    const all=DM.loadAll();
+    if(!all['2026-04']){
+      const d={};
+      ['income','expenses','assets','liabilities'].forEach(cat=>{
+        d[cat]={};
+        DM.FIELDS[cat].forEach(f=>{d[cat][f.key]=f.default;});
+      });
+      DM.saveMonth('2026-04',d);
+    }
+    renderDashboard('2026-04');
+  })();
+
+  async function sendChat(overrideText) {
+    const input = document.getElementById('chInput');
+    const text  = overrideText || input.value.trim();
+    if (!text) return;
+    input.value = '';
+    // クイックボタンを非表示
+    const qk = document.getElementById('chQuick');
+    if (qk) qk.style.display = 'none';
+    appendCMsg(text, 'user');
+    showTyping();
+    try {
+      const res  = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: text, conversation_id: chatConvId }),
+      });
+      const data = await res.json();
+      removeTyping();
+      if (data.answer) {
+        chatConvId = data.conversation_id || chatConvId;
+        appendCMsg(data.answer, 'ai');
+      } else {
+        appendCMsg('エラーが発生しました。もう一度お試しください。', 'ai');
+      }
+    } catch {
+      removeTyping();
+      appendCMsg('接続エラーです。しばらくしてからお試しください。', 'ai');
+    }
+  }
+</script>
+
+<!-- ══════════════════════════════════════
+     AI チャットウィジェット HTML
+══════════════════════════════════════ -->
+
+<!-- FAB ボタン -->
+<button class="chat-fab" onclick="toggleChat()" title="家計AIアシスタント">
+  <img src="YY.jpeg" style="width:100%;height:100%;object-fit:cover;border-radius:50%;" alt="AI"/>
+</button>
+
+<!-- オーバーレイ -->
+<div class="chat-overlay" id="chatOverlay" onclick="toggleChat()"></div>
+
+<!-- チャットパネル -->
+<div class="chat-panel" id="chatPanel">
+
+  <!-- ヘッダー -->
+  <div class="ch-header">
+    <div class="ch-header-left">
+      <div class="ch-avatar" style="background:none;padding:0;overflow:hidden;">
+        <img src="YY.jpeg" style="width:100%;height:100%;object-fit:cover;border-radius:50%;" alt="AI"/>
+      </div>
+      <div>
+        <div class="ch-title">家計 AI アシスタント</div>
+        <div class="ch-sub">家庭財務について何でも聞いてください</div>
+      </div>
+    </div>
+    <button class="ch-close" onclick="toggleChat()">✕</button>
+  </div>
+
+  <!-- メッセージエリア -->
+  <div class="ch-messages" id="chMessages">
+    <div class="cmsg ai">
+      <div class="cbubble">
+        こんにちは！家計AIアシスタントです 👋<br>
+        損益計算書・貸借対照表・キャッシュフローについて、<br>
+        また家計の改善方法など何でもお聞きします。
+      </div>
+    </div>
+  </div>
+
+  <!-- クイック返答ボタン -->
+  <div class="ch-quick" id="chQuick">
+    <button class="ch-qbtn" onclick="sendChat('今月の貯蓄率はどのくらいですか？')">💰 貯蓄率は？</button>
+    <button class="ch-qbtn" onclick="sendChat('住宅ローンの残高と返済期間を教えて')">🏠 ローン状況</button>
+    <button class="ch-qbtn" onclick="sendChat('支出を削減する方法を教えてください')">📉 支出削減</button>
+    <button class="ch-qbtn" onclick="sendChat('家計の純資産はどうやって増やせますか？')">📈 純資産UP</button>
+  </div>
+
+  <!-- 入力エリア -->
+  <div class="ch-input-row">
+    <input class="ch-input" id="chInput" type="text"
+      placeholder="家計について質問する..."
+      onkeydown="if(event.key==='Enter')sendChat()" />
+    <button class="ch-send" onclick="sendChat()">&#10148;</button>
+  </div>
+</div>
+
+<!-- Data Management Modal -->
+<div class="dm-overlay" id="dmOverlay" onclick="if(event.target===this)closeDataModal()">
+  <div class="dm-panel">
+    <div class="dm-header">
+      <div class="dm-title">✏️ データ入力・管理</div>
+      <select class="dm-month-sel" id="dmMonthSel" onchange="onDMMonthChange()">
+        <option value="2026-01">2026年1月</option>
+        <option value="2026-02">2026年2月</option>
+        <option value="2026-03">2026年3月</option>
+        <option value="2026-04" selected>2026年4月</option>
+        <option value="2026-05">2026年5月</option>
+        <option value="2026-06">2026年6月</option>
+        <option value="2026-07">2026年7月</option>
+        <option value="2026-08">2026年8月</option>
+        <option value="2026-09">2026年9月</option>
+        <option value="2026-10">2026年10月</option>
+        <option value="2026-11">2026年11月</option>
+        <option value="2026-12">2026年12月</option>
+      </select>
+      <button class="dm-close" onclick="closeDataModal()">✕</button>
+    </div>
+    <div class="dm-tabs">
+      <button class="dm-tab active" id="dmTab-pl" onclick="switchDMTab('pl')">📈 収入・支出</button>
+      <button class="dm-tab" id="dmTab-bs" onclick="switchDMTab('bs')">🏦 資産・負債</button>
+      <button class="dm-tab" id="dmTab-hist" onclick="switchDMTab('hist');renderDMHistory()">📁 履歴・出力</button>
+    </div>
+    <div class="dm-body">
+      <!-- Tab: P&L -->
+      <div class="dm-sec active" id="dmSec-pl">
+        <div id="dmSavedNote" class="dm-saved-note">✅ 保存しました！ダッシュボードを更新しました。</div>
+        <div class="dm-grp-title">収入 INCOME</div>
+        <div class="dm-field"><span class="dm-label">パパの給与（手取り）</span><div class="dm-input-wrap"><span class="dm-yen">¥</span><input class="dm-input" id="dmf-papa_salary" type="number" min="0"/></div></div>
+        <div class="dm-field"><span class="dm-label">ママの給与（手取り）</span><div class="dm-input-wrap"><span class="dm-yen">¥</span><input class="dm-input" id="dmf-mama_salary" type="number" min="0"/></div></div>
+        <div class="dm-grp-title">支出 EXPENSES</div>
+        <div class="dm-field"><span class="dm-label">住宅ローン返済</span><div class="dm-input-wrap"><span class="dm-yen">¥</span><input class="dm-input" id="dmf-mortgage" type="number" min="0"/></div></div>
+        <div class="dm-field"><span class="dm-label">車ローン返済</span><div class="dm-input-wrap"><span class="dm-yen">¥</span><input class="dm-input" id="dmf-car_loan" type="number" min="0"/></div></div>
+        <div class="dm-field"><span class="dm-label">生活費（食費・日用品）</span><div class="dm-input-wrap"><span class="dm-yen">¥</span><input class="dm-input" id="dmf-living" type="number" min="0"/></div></div>
+        <div class="dm-field"><span class="dm-label">水道光熱費</span><div class="dm-input-wrap"><span class="dm-yen">¥</span><input class="dm-input" id="dmf-utilities" type="number" min="0"/></div></div>
+        <div class="dm-field"><span class="dm-label">ガソリン代</span><div class="dm-input-wrap"><span class="dm-yen">¥</span><input class="dm-input" id="dmf-gas" type="number" min="0"/></div></div>
+        <div class="dm-field"><span class="dm-label">保険料</span><div class="dm-input-wrap"><span class="dm-yen">¥</span><input class="dm-input" id="dmf-insurance" type="number" min="0"/></div></div>
+        <div class="dm-field"><span class="dm-label">税金</span><div class="dm-input-wrap"><span class="dm-yen">¥</span><input class="dm-input" id="dmf-tax" type="number" min="0"/></div></div>
+        <div class="dm-field"><span class="dm-label">子ども教育費</span><div class="dm-input-wrap"><span class="dm-yen">¥</span><input class="dm-input" id="dmf-education" type="number" min="0"/></div></div>
+        <div class="dm-field"><span class="dm-label">その他臨時支出</span><div class="dm-input-wrap"><span class="dm-yen">¥</span><input class="dm-input" id="dmf-other" type="number" min="0"/></div></div>
+      </div>
+      <!-- Tab: BS -->
+      <div class="dm-sec" id="dmSec-bs">
+        <div class="dm-grp-title">資産 ASSETS</div>
+        <div class="dm-field"><span class="dm-label">現金・普通預金</span><div class="dm-input-wrap"><span class="dm-yen">¥</span><input class="dm-input" id="dmf-cash" type="number" min="0"/></div></div>
+        <div class="dm-field"><span class="dm-label">定期預金・投資信託</span><div class="dm-input-wrap"><span class="dm-yen">¥</span><input class="dm-input" id="dmf-term_deposit" type="number" min="0"/></div></div>
+        <div class="dm-field"><span class="dm-label">不動産（市場評価額）</span><div class="dm-input-wrap"><span class="dm-yen">¥</span><input class="dm-input" id="dmf-real_estate" type="number" min="0"/></div></div>
+        <div class="dm-field"><span class="dm-label">自動車（減価償却後）</span><div class="dm-input-wrap"><span class="dm-yen">¥</span><input class="dm-input" id="dmf-car_value" type="number" min="0"/></div></div>
+        <div class="dm-grp-title">負債 LIABILITIES</div>
+        <div class="dm-field"><span class="dm-label">住宅ローン残高</span><div class="dm-input-wrap"><span class="dm-yen">¥</span><input class="dm-input" id="dmf-mortgage_balance" type="number" min="0"/></div></div>
+        <div class="dm-field"><span class="dm-label">車ローン残高</span><div class="dm-input-wrap"><span class="dm-yen">¥</span><input class="dm-input" id="dmf-car_loan_balance" type="number" min="0"/></div></div>
+        <div class="dm-field"><span class="dm-label">当月未払金</span><div class="dm-input-wrap"><span class="dm-yen">¥</span><input class="dm-input" id="dmf-other_payables" type="number" min="0"/></div></div>
+        <div class="dm-grp-title">ローン内訳（CF計算用）</div>
+        <div class="dm-field"><span class="dm-label">住宅ローン利息（月額）</span><div class="dm-input-wrap"><span class="dm-yen">¥</span><input class="dm-input" id="dmf-mortgage_interest" type="number" min="0"/></div></div>
+        <div class="dm-field"><span class="dm-label">車ローン利息（月額）</span><div class="dm-input-wrap"><span class="dm-yen">¥</span><input class="dm-input" id="dmf-car_interest" type="number" min="0"/></div></div>
+      </div>
+      <!-- Tab: History & Export -->
+      <div class="dm-sec" id="dmSec-hist">
+        <div class="dm-grp-title">保存済みデータ一覧</div>
+        <div class="dm-history-list" id="dmHistoryList"></div>
+        <div class="dm-grp-title" style="margin-top:20px">CSVエクスポート（Tableau用）</div>
+        <div class="dm-export-card" onclick="exportCSV('combined')">
+          <div class="dm-export-icon">📊</div>
+          <div><div class="dm-export-title">統合CSV（Tableau推奨）</div><div class="dm-export-desc">P&L・BS・CFを1ファイルにまとめた全月フラットCSV</div></div>
+        </div>
+        <div class="dm-export-card" onclick="exportCSV('pl')">
+          <div class="dm-export-icon">📈</div>
+          <div><div class="dm-export-title">損益計算書 CSV</div><div class="dm-export-desc">月次収入・支出・純利益の推移データ</div></div>
+        </div>
+        <div class="dm-export-card" onclick="exportCSV('bs')">
+          <div class="dm-export-icon">🏦</div>
+          <div><div class="dm-export-title">貸借対照表 CSV</div><div class="dm-export-desc">月次資産・負債・純資産スナップショット</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="dm-footer">
+      <button class="dm-save-btn" onclick="saveMonthData()">💾 保存してダッシュボードを更新</button>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>
